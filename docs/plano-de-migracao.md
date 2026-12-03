@@ -3816,7 +3816,8 @@ A fatia junta coisas de tamanhos muito diferentes: verbos de `state` que não t�
 | 5g. `jump reopen` e `execute --units` | Uma stage por unit reaberta só para as units nomeadas, com a linha que a rejeição da própria unit grava; e as units nomeadas levadas em frente, cada passo saltado para elas pelo salto de uma unit da ferramenta de estado | As duas recusas pelo nome de `jump` | Feita (abaixo) |
 | 5h. A fonte de uma unit, sem ler ficheiros | O caminho de uma claim como o manifesto o guarda, o que uma claim cobre, a parte de uma listagem que é da unit, a fingerprint que liga essa parte aos bytes do manifesto, e o texto de um snapshot dela lido de volta. Funções, sob o oráculo | Nada ainda: é o que o leitor do manifesto, os recibos de revisão de uma unit e os checkpoints leem | Feita (abaixo) |
 | 5i. O leitor do manifesto de fonte de uma unit | `readUnitSourceManifest`: o ficheiro lido estritamente, cada claim pesada contra o repositório onde está (os repositórios do trabalho, as exclusões do engine, o que o git ignora e o que `HEAD` segue, para onde os links levam). Função, sob o oráculo | Nada ainda: é o que os snapshots de uma unit, os recibos de revisão de uma unit e os checkpoints leem | Feita (abaixo) |
-| 5j em diante | Os snapshots da fonte de uma unit; `log review --unit` e as perguntas e respostas de uma unit, com os recibos por unit na admissão, no congelamento e no brief; `construction-checkpoints` (o que um checkpoint de unit prova e quem o aprovou) e, com ele, uma stage de Construction em `advance` e nos gates; `bolt` sem worktree (verificar, perguntar, aprovar e rejeitar um checkpoint) | O limite 1 de M3 | Por fazer, por esta ordem (cada uma lê a anterior); parte-se quando lá chegar |
+| 5j. Os snapshots da fonte de uma unit | `writeUnitSourceSnapshot` e `readUnitSourceSnapshot`: a listagem que as claims de uma unit cobrem, sob uma primeira linha que liga os bytes do manifesto, escrita duas vezes (no registo, ao lado do manifesto, e na pasta do engine) e lida de volta só quando os bytes são os que o fingerprint nomeia. Funções, sob o oráculo | Nada ainda: é o que os recibos de revisão de uma unit e os checkpoints leem | Feita (abaixo) |
+| 5k em diante | `log review --unit` e as perguntas e respostas de uma unit, com os recibos por unit na admissão, no congelamento e no brief; `construction-checkpoints` (o que um checkpoint de unit prova e quem o aprovou) e, com ele, uma stage de Construction em `advance` e nos gates; `bolt` sem worktree (verificar, perguntar, aprovar e rejeitar um checkpoint) | O limite 1 de M3 | Por fazer, por esta ordem (cada uma lê a anterior); parte-se quando lá chegar |
 
 ### Fatia 5a: `lookup`, `acknowledge-compaction` e `practices-event`
 
@@ -4135,6 +4136,31 @@ O que o git responde guarda-se só para esta leitura: uma leitura seguinte vê `
 | Corpus, tudo | 89 750 casos em 97 tipos; os outros 96 saem byte a byte como estavam |
 | Mutação | 100 mutantes: 68 à primeira, 15 buracos fechados, 16 equivalentes anotados, 1 pelos testes do módulo |
 | `cargo test` | 634 testes. Cinco novos no módulo (o que um manifesto reclama, o que é do engine, e os dois desvios); o teste do corpus de `focus-lifecycle` ganhou os mínimos do tipo, e deixa de fora em Windows os casos com links |
+
+### Fatia 5j: os snapshots da fonte de uma unit
+
+**O que existe.** Em `focus-evidence::source::snapshot`, `write_unit_snapshot` (`writeUnitSourceSnapshot`) e `read_unit_snapshot` (`readUnitSourceSnapshot`), com `reviewed_evidence_rel_path` (`reviewedSourceEvidenceRelPath`). A escrita serializa a listagem que as claims cobrem sob a linha `manifest\t<hash>\t-` (o `unit::serialize` que já existia) e escreve os mesmos bytes duas vezes, pelo mesmo `write_snapshot` dos outros snapshots (nunca através de um link, nunca por cima de outros bytes, a barreira do observador antes): primeiro no registo, em `construction/<unit>/<stage>/reviewed-source-<hash>.tsv`, a cópia que um clone do projeto tem, e depois na pasta do engine, em `source-review/<stage>/unit-<unit>-<hash>.tsv`. A resposta é o valor do `Unit Source Fingerprint` de uma linha. A leitura procura a cópia do engine (ou a da pasta antiga), lê-a só quando os bytes, com CRLF lido como LF ou como estão, são os que o fingerprint nomeia inteiro, e só quando cada linha é bem formada; a cópia ao lado do manifesto nunca é lida aqui.
+
+**Decisões.**
+
+| Decisão | Porquê |
+| --- | --- |
+| A verificação dos bytes passou a uma função só (`read_verified`, o `readSourceSnapshot` do original), que a baseline e a unit usam | É a mesma regra nos dois; o original tem-na uma vez |
+| O registo vem da seleção que o chamador dá | Como no snapshot do workspace: o original resolve o registo sem trabalho nomeado, qualquer que seja o registo em que o chamador age |
+| O caso do oráculo (`unit_snapshot`) segue o `source_snapshot`: escreve, altera uma das cópias (ou as pastas por cima delas) como o caso diz, escreve outra vez, e lê sob os fingerprints e os nomes de unit que uma linha podia ter | O que se pesa é o que fica em disco e o que se lê de volta. A resposta diz as duas cópias e a pasta antiga, ficheiro a ficheiro pelo hash |
+
+**Desvios deliberados.** Nenhum.
+
+**O que a mutação encontrou.** 14 mutantes sobre o código novo (o nome da stage e da unit na escrita e na leitura, a cópia do registo saltada, com o erro ignorado ou escrita depois da do engine, o comprimento do hash nos dois nomes, o nome da cópia do registo, só os bytes crus ou só o texto na verificação, o texto devolvido cru, um erro de parse tornado `None`, um fingerprint que não é hash): todos apanhados pelo corpus à primeira.
+
+**Verificado.**
+
+| Verificação | Resultado |
+| --- | --- |
+| Oráculo, `unit_snapshot` | 554 casos, todos iguais ao original: stages e units sem nome válido, hashes de manifesto que não o são, sem trabalho ativo, listagens que não se escrevem, claims que cobrem nada, tudo e cada borda de uma pasta, cada alteração a cada cópia (CRLF, BOM, cabeçalhos que não o são, uma linha com NUL, removida, movida para a pasta antiga, uma pasta no lugar, um link no lugar ou na pasta), as pastas do registo atrás de um link ou ocupadas por um ficheiro antes da escrita, snapshots postos à mão pelo hash dos seus bytes, e 360 sorteados. 505 escrevem à primeira; 371 leituras devolvem a listagem |
+| Corpus, tudo | 90 304 casos em 98 tipos; os outros 97 saem como estavam |
+| Mutação | 14 mutantes, 14 apanhados |
+| `cargo test` | Um teste novo no módulo (as duas cópias e a leitura); o teste do corpus de `focus-lifecycle` ganhou os mínimos do tipo |
 
 ### O que M4 não levantou
 

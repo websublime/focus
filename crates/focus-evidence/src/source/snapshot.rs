@@ -16,6 +16,14 @@
 //! fingerprint), so that a later drift is told to a person as paths
 //! (`writeWorkspaceSourceSnapshot`, `workspaceSourceChangedPaths`, L25 733).
 //!
+//! A unit's snapshot is the listing its manifest's claims cover, under a
+//! first row that binds the manifest's bytes (`unit-<unit>-<hash>.tsv`).
+//! It is written twice: in the engine's directory, and in the record
+//! itself, beside the unit's manifest
+//! (`construction/<unit>/<stage>/reviewed-source-<hash>.tsv`), the copy a
+//! clone of the project holds (`writeUnitSourceSnapshot`,
+//! `readUnitSourceSnapshot`, L25 645).
+//!
 //! # Reading a snapshot back
 //!
 //! A snapshot is opened by its name and read, links followed, as upstream
@@ -52,8 +60,11 @@ use focus_workspace::records::Selection;
 use focus_workspace::{Layout, atomic, links, observer};
 use sha2::{Digest, Sha256};
 
+use focus_audit::units::validate_unit_name;
+
 use super::listing::{self, Listing};
 use super::raw;
+use super::unit::{self, ClaimModel};
 use super::walk::{Options, Stop, WorkspaceSource};
 
 /// The field's name on a row.
@@ -202,9 +213,17 @@ pub fn read_baseline(
     ) else {
         return Ok(None);
     };
-    let Ok(bytes) = std::fs::read(&path) else {
+    let Some(text) = read_verified(&path, hash) else {
         return Ok(None);
     };
+    listing::parse(&text).map_err(EngineError::new)
+}
+
+/// `readSourceSnapshot`: the text at `path` when its bytes are the ones
+/// `hash` names, whole; a checkout with CRLF line ends holds the same
+/// text.
+fn read_verified(path: &Path, hash: &str) -> Option<String> {
+    let bytes = std::fs::read(path).ok()?;
     let text = raw::committed_text_bytes(&bytes);
     let digest = |bytes: &[u8]| -> String {
         Sha256::digest(bytes)
@@ -212,10 +231,106 @@ pub fn read_baseline(
             .map(|byte| format!("{byte:02x}"))
             .collect()
     };
-    if digest(&text) != hash && digest(&bytes) != hash {
+    (digest(&text) == hash || digest(&bytes) == hash)
+        .then(|| String::from_utf8_lossy(&text).into_owned())
+}
+
+/// `reviewedSourceEvidenceRelPath`: where, below a record, the committed
+/// copy of a unit's snapshot lies, beside the unit's `source-manifest.json`
+/// (`unitStageRecordRelPath`).
+#[must_use]
+pub fn reviewed_evidence_rel_path(unit: &str, stage_slug: &str, hash12: &str) -> String {
+    format!("construction/{unit}/{stage_slug}/reviewed-source-{hash12}.tsv")
+}
+
+/// `writeUnitSourceSnapshot`: the listing a unit's claims cover, under a
+/// first row that binds the manifest's bytes, written under its own hash
+/// twice: in the record, beside the unit's manifest (the copy a clone of
+/// the project holds, which the audit's rows already bind by this hash),
+/// and in the engine's directory. The answer is the value of the row's
+/// `Unit Source Fingerprint`.
+///
+/// Upstream resolves the record here with no piece of work named, whatever
+/// record its caller acts on; the caller hands the selection that does.
+///
+/// # Errors
+///
+/// No piece of work is selected, or the stage's or the unit's name is not
+/// one; the manifest's hash is not one; a copy's place is behind a link; a
+/// different snapshot is already there; the process is an observer.
+pub fn write_unit_snapshot(
+    layout: &Layout,
+    selection: &Selection,
+    stage_slug: &str,
+    unit_name: &str,
+    listing: &Listing,
+    model: &ClaimModel,
+    manifest_sha256: &str,
+) -> Result<String> {
+    let record = selection.record_dir(layout).filter(|_| {
+        re::test("^[a-z][a-z0-9-]*$", "", stage_slug) && validate_unit_name(unit_name).is_none()
+    });
+    let Some(record) = record else {
+        bail!(
+            "Cannot write unit source snapshot without a valid active record, stage slug, and unit"
+        );
+    };
+    let serialized = unit::serialize(listing, model, manifest_sha256).map_err(EngineError::new)?;
+    let hash = listing::sha256(&serialized);
+    let evidence = reviewed_evidence_rel_path(unit_name, stage_slug, &hash[..12]);
+    write_snapshot(&record, &record.join(evidence), &serialized)?;
+    let path = selection
+        .engine_dir(layout)
+        .join(SNAPSHOT_DIR)
+        .join(stage_slug)
+        .join(format!("unit-{unit_name}-{}.tsv", &hash[..12]));
+    write_snapshot(&record, &path, &serialized)
+}
+
+/// `UnitSourceSnapshot`: a unit's snapshot read back.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnitSnapshot {
+    pub listing: Listing,
+    pub manifest_sha256: String,
+    /// The text read, line ends as a checkout with LF ones holds them.
+    pub serialized: String,
+}
+
+/// `readUnitSourceSnapshot`: a unit's snapshot from the engine's directory
+/// (or the earlier one), read only when its bytes are the ones the row's
+/// fingerprint names, and only when every row of it is well formed.
+///
+/// # Errors
+///
+/// The verified bytes list a path no key can be made of, in upstream's
+/// words (as [`listing::parse`]).
+pub fn read_unit_snapshot(
+    layout: &Layout,
+    selection: &Selection,
+    stage_slug: &str,
+    unit_name: &str,
+    fingerprint: &str,
+) -> Result<Option<UnitSnapshot>> {
+    let Some(hash) = fingerprint_hash(fingerprint) else {
+        return Ok(None);
+    };
+    if validate_unit_name(unit_name).is_some() {
         return Ok(None);
     }
-    listing::parse(&String::from_utf8_lossy(&text)).map_err(EngineError::new)
+    let name = format!("unit-{unit_name}-{}.tsv", &hash[..12]);
+    let Some(path) = read_path(layout, selection, stage_slug, &name) else {
+        return Ok(None);
+    };
+    let Some(serialized) = read_verified(&path, hash) else {
+        return Ok(None);
+    };
+    Ok(unit::parse(&serialized)
+        .map_err(EngineError::new)?
+        .map(|parsed| UnitSnapshot {
+            listing: parsed.listing,
+            manifest_sha256: parsed.manifest_sha256,
+            serialized,
+        }))
 }
 
 /// The name of the snapshot kept for a workspace fingerprint
@@ -409,6 +524,77 @@ mod tests {
             );
         }
         assert!(!layout.project.join("focus").exists());
+        let _ = fs::remove_dir_all(&layout.project);
+    }
+
+    /// A unit's snapshot lands in the record beside the manifest and in
+    /// the engine's directory, with the same bytes, and reads back from
+    /// the engine's copy.
+    #[test]
+    fn a_unit_snapshot_is_written_twice_and_read_back() {
+        let layout = layout("unit");
+        let selection = selection(Some("rec-1a2b3c4d"));
+        let mut listing = Listing::new();
+        listing.set("\0src/a.ts", format!("100644 {}", "a".repeat(40)));
+        listing.set("\0docs/b.md", format!("100644 {}", "b".repeat(40)));
+        let model = ClaimModel {
+            claims: ["\0src/a.ts".to_owned()].into_iter().collect(),
+            prefixes: Vec::new(),
+        };
+        let manifest = "1".repeat(64);
+        let refused = write_unit_snapshot(
+            &layout,
+            &selection,
+            "code-generation",
+            "a/b",
+            &listing,
+            &model,
+            &manifest,
+        );
+        assert_eq!(
+            refused.unwrap_err().to_string(),
+            "Cannot write unit source snapshot without a valid active record, stage slug, and unit"
+        );
+        let fingerprint = write_unit_snapshot(
+            &layout,
+            &selection,
+            "code-generation",
+            "unit-a",
+            &listing,
+            &model,
+            &manifest,
+        )
+        .unwrap();
+        let hash = &fingerprint["sha256:".len()..];
+        let record = selection.record_dir(&layout).unwrap();
+        let evidence = record.join(reviewed_evidence_rel_path(
+            "unit-a",
+            "code-generation",
+            &hash[..12],
+        ));
+        let engine = selection
+            .engine_dir(&layout)
+            .join(SNAPSHOT_DIR)
+            .join("code-generation")
+            .join(format!("unit-unit-a-{}.tsv", &hash[..12]));
+        let text = format!(
+            "manifest\t{manifest}\t-\n\tsrc/a.ts\t100644\t{}\n",
+            "a".repeat(40)
+        );
+        assert_eq!(fs::read_to_string(&evidence).unwrap(), text);
+        assert_eq!(fs::read_to_string(&engine).unwrap(), text);
+        let read = read_unit_snapshot(
+            &layout,
+            &selection,
+            "code-generation",
+            "unit-a",
+            &fingerprint,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(read.manifest_sha256, manifest);
+        assert_eq!(read.serialized, text);
+        assert_eq!(read.listing.len(), 1);
         let _ = fs::remove_dir_all(&layout.project);
     }
 

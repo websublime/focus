@@ -11,8 +11,8 @@
 //! Here are the parts that read no file: the path of a claim as it is
 //! written and kept, what a claim covers, the unit's listing, its
 //! fingerprint, and the text a snapshot of it holds. The manifest's reader
-//! (which asks git what is ignored and follows links) and the snapshots
-//! come with the slices that need them.
+//! (which asks git what is ignored and follows links) is
+//! [`super::manifest`], and the snapshots are in [`super::snapshot`].
 //!
 //! Mirrors `normalizeManifestSourcePath`, `sourceClaimCovers`,
 //! `restrictSourceListing`, `serializeUnitSourceListing`,

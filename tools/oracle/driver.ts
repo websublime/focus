@@ -1082,6 +1082,105 @@ async function answer(c: Record<string, any>): Promise<unknown> {
         rmSync(root, { recursive: true, force: true });
       }
     }
+    case "unit_snapshot": {
+      // A unit's snapshot in a project of the case's own: written (into the record beside the unit's manifest and
+      // into the engine's folder), altered as the case says, written again, and read back under the fingerprints and
+      // the unit names a row could carry.
+      const root = layProject(c);
+      const record = join(root, "aidlc", "spaces", "default", "intents", "rec-1a2b3c4d");
+      const dirs = [join(record, ".aidlc-engine", "source-review"), join(record, ".aidlc-source-review"), join(record, "construction")];
+      const said = (err: unknown) => {
+        const text = (err as Error).message.split(root).join("{P}");
+        return { error: /^(?:Source snapshot|Source path keys|Cannot write|Invalid canonical|Invalid source-listing|Invalid source-manifest|\{P\}.* is a symlink)/.test(text) ? text : "<host>" };
+      };
+      const tried = (ask: () => unknown) => {
+        try {
+          return ask();
+        } catch (err) {
+          return said(err);
+        }
+      };
+      const kept = (): Record<string, string> => {
+        const found: Record<string, string> = {};
+        const walk = (dir: string) => {
+          let names: string[];
+          try {
+            names = readdirSync(dir).sort();
+          } catch {
+            return;
+          }
+          if (names.length === 0) found[relative(record, dir)] = "empty";
+          for (const name of names) {
+            const path = join(dir, name);
+            const stat = lstatSync(path);
+            if (stat.isSymbolicLink()) found[relative(record, path)] = "link";
+            else if (stat.isDirectory()) walk(path);
+            else found[relative(record, path)] = createHash("sha256").update(readFileSync(path)).digest("hex");
+          }
+        };
+        for (const dir of dirs) walk(dir);
+        return found;
+      };
+      try {
+        const listing = new Map<string, string>(c.listing);
+        const model = { claims: new Set<string>(c.claims), prefixes: c.prefixes as string[] };
+        const write = () => tried(() => lib.writeUnitSourceSnapshot(root, c.slug, c.unit, listing, model, c.manifest));
+        const first = write();
+        const files = kept();
+        const hash = typeof first === "string" ? first.slice("sha256:".length) : "0".repeat(64);
+        const place = (which: string) =>
+          which === "unit" ? join(dirs[0], c.slug, `unit-${c.unit}-${hash.slice(0, 12)}.tsv`)
+          : which === "legacy" ? join(dirs[1], c.slug, `unit-${c.unit}-${hash.slice(0, 12)}.tsv`)
+          : join(dirs[2], c.unit, c.slug, `reviewed-source-${hash.slice(0, 12)}.tsv`);
+        for (const [which, op, arg] of c.tamper as Array<[string, string, string | null]>) {
+          const path = place(which);
+          const text = (arg ?? "").split("{MS}").join(c.manifest);
+          if (op === "legacy-write") {
+            mkdirSync(dirname(place("legacy")), { recursive: true });
+            writeFileSync(place("legacy"), text);
+            continue;
+          }
+          if (!existsSync(path) || statSync(path).isDirectory()) continue;
+          if ((op === "link" || op === "dirlink") && (lstatSync(path).isSymbolicLink() || lstatSync(dirname(path)).isSymbolicLink())) continue;
+          if (op === "crlf") writeFileSync(path, readFileSync(path, "utf-8").split("\n").join("\r\n"));
+          else if (op === "append") writeFileSync(path, readFileSync(path, "utf-8") + text);
+          else if (op === "write") writeFileSync(path, text);
+          else if (op === "hex") writeFileSync(path, Buffer.from(text, "hex"));
+          else if (op === "bom") writeFileSync(path, Buffer.concat([Buffer.from("efbbbf", "hex"), readFileSync(path)]));
+          else if (op === "remove") rmSync(path);
+          else if (op === "legacy") {
+            mkdirSync(dirname(place("legacy")), { recursive: true });
+            renameSync(path, place("legacy"));
+          } else if (op === "dir") {
+            rmSync(path);
+            mkdirSync(path);
+          } else if (op === "link") {
+            renameSync(path, join(record, `moved-${which}.tsv`));
+            symlinkSync(join(record, `moved-${which}.tsv`), path);
+          } else if (op === "dirlink") {
+            renameSync(dirname(path), join(record, `moved-${which}`));
+            symlinkSync(join(record, `moved-${which}`), dirname(path));
+          } else throw new Error(`${c.id}: no such alteration ${op}`);
+        }
+        const again = write();
+        const asked = [`sha256:${hash}`, hash, `sha256:${hash.toUpperCase()}`, `sha256:${hash.slice(0, 12)}${"0".repeat(52)}`, ...(c.asks as string[])];
+        const units = [c.unit, ...(c.units as string[])];
+        const read = (unit: string, fingerprint: string) => tried(() => {
+          const got = lib.readUnitSourceSnapshot(root, c.slug, unit, fingerprint);
+          return got === null ? null : { listing: [...got.listing], manifest: got.manifestSha256, serialized: got.serialized };
+        });
+        return {
+          first,
+          files,
+          second: again,
+          after: kept(),
+          read: units.map((unit) => asked.map((fingerprint) => read(unit, fingerprint))),
+          slugs: (c.slugs as string[]).map((slug) => asked.map((fingerprint) => tried(() => lib.readUnitSourceSnapshot(root, slug, c.unit, fingerprint) !== null))),
+        };
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    }
     case "guard_refusal": {
       // The ways on a refusing guard offers. Upstream spells a command as the install runs it (from the source
       // tree, `bun <harness>/tools/aidlc-<tool>.ts`, with a tool's own spelling of an operation); Focus has one

@@ -16,7 +16,7 @@ use crate::review_attempt;
 use crate::workflow::Workflow;
 
 /// The case kinds this crate answers.
-pub const KINDS: [&str; 16] = [
+pub const KINDS: [&str; 17] = [
     "run_floor",
     "unit_lifecycle",
     "review_window",
@@ -24,6 +24,7 @@ pub const KINDS: [&str; 16] = [
     "review_snapshot",
     "summary_evidence",
     "source_snapshot",
+    "unit_snapshot",
     "review_receipts",
     "review_rows",
     "guard_refusal",
@@ -172,6 +173,7 @@ pub fn run_case(wf: &Workflow, case: &Value) -> Value {
         "review_snapshot" => review_snapshot_case(wf, case),
         "summary_evidence" => summary_evidence_case(wf, case),
         "source_snapshot" => source_snapshot_case(wf, case),
+        "unit_snapshot" => unit_snapshot_case(wf, case),
         "review_receipts" | "guard_attempt" => review_receipts_case(wf, case),
         "review_derived" => review_derived_case(wf, case),
         "guard_refusal" => guard_refusal_case(wf, case),
@@ -1165,6 +1167,255 @@ fn source_snapshot_case(wf: &Workflow, case: &Value) -> Value {
                 Ok(paths) => json!(paths),
                 Err(refusal) => said(&refusal),
             },
+        }))
+    })();
+    let _ = std::fs::remove_dir_all(&root);
+    answer.unwrap_or_else(|error| json!({ "error": error }))
+}
+
+/// A unit's snapshot in a project of the case's own: written into the
+/// record beside the unit's manifest and into the engine's folder, altered
+/// as the case says, written again, and read back under the fingerprints
+/// and the unit names a row could carry.
+fn unit_snapshot_case(wf: &Workflow, case: &Value) -> Value {
+    use focus_evidence::oracle::pairs;
+    use focus_evidence::source::snapshot;
+    use focus_evidence::source::unit::ClaimModel;
+    use focus_workspace::names::ENGINE_DIR;
+    use focus_workspace::records::{Invoker, Selector, resolve_selection};
+    use sha2::{Digest, Sha256};
+
+    let (root, layout) = lay_project(wf, case);
+    let record = layout.space_dir("default").join("intents/rec-1a2b3c4d");
+    let dirs = [
+        record.join(ENGINE_DIR).join("source-review"),
+        record.join(".focus-source-review"),
+        record.join("construction"),
+    ];
+    let slug = case["slug"].as_str().unwrap_or_default();
+    let unit = case["unit"].as_str().unwrap_or_default();
+    let real = std::fs::canonicalize(&root).unwrap_or_else(|_| root.clone());
+    let spelled = |text: &str| {
+        let text = text
+            .replace(real.to_string_lossy().as_ref(), "{P}")
+            .replace(root.to_string_lossy().as_ref(), "{P}");
+        if cfg!(windows) {
+            text.replace('\\', "/")
+        } else {
+            text
+        }
+    };
+    let said = |refusal: &dyn std::fmt::Display| -> Value {
+        let text = spelled(&refusal.to_string());
+        let own = focus_js::re::test(
+            r"^(?:Source snapshot|Source path keys|Cannot write|Invalid canonical|Invalid source-listing|Invalid source-manifest|\{P\}.* is a symlink)",
+            "",
+            &text,
+        );
+        json!({ "error": if own { text } else { "<host>".to_owned() } })
+    };
+    let kept = || -> Value {
+        fn walk(
+            dir: &std::path::Path,
+            record: &std::path::Path,
+            found: &mut serde_json::Map<String, Value>,
+        ) {
+            let Ok(listed) = std::fs::read_dir(dir) else {
+                return;
+            };
+            let mut names: Vec<_> = listed.flatten().map(|entry| entry.file_name()).collect();
+            names.sort();
+            let rel = |path: &std::path::Path| {
+                path.strip_prefix(record)
+                    .unwrap_or(path)
+                    .to_string_lossy()
+                    .replace('\\', "/")
+            };
+            if names.is_empty() {
+                found.insert(rel(dir), json!("empty"));
+            }
+            for name in names {
+                let path = dir.join(&name);
+                let Ok(meta) = std::fs::symlink_metadata(&path) else {
+                    continue;
+                };
+                if meta.file_type().is_symlink() {
+                    found.insert(rel(&path), json!("link"));
+                } else if meta.is_dir() {
+                    walk(&path, record, found);
+                } else {
+                    let digest: String = Sha256::digest(std::fs::read(&path).unwrap_or_default())
+                        .iter()
+                        .map(|byte| format!("{byte:02x}"))
+                        .collect();
+                    found.insert(rel(&path), json!(digest));
+                }
+            }
+        }
+        let mut found = serde_json::Map::new();
+        for dir in &dirs {
+            walk(dir, &record, &mut found);
+        }
+        Value::Object(found)
+    };
+    let strings = |value: &Value| -> Vec<String> {
+        value
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|item| item.as_str().map(str::to_owned))
+            .collect()
+    };
+    let answer = (|| -> Result<Value, String> {
+        let selection = resolve_selection(&layout, &Selector::default(), &Invoker::default())
+            .map_err(|refusal| refusal.to_string())?;
+        let listing = pairs(&case["listing"]);
+        let model = ClaimModel {
+            claims: strings(&case["claims"]).into_iter().collect(),
+            prefixes: strings(&case["prefixes"]),
+        };
+        let manifest = case["manifest"].as_str().unwrap_or_default();
+        let write = || -> Value {
+            match snapshot::write_unit_snapshot(
+                &layout, &selection, slug, unit, &listing, &model, manifest,
+            ) {
+                Ok(fingerprint) => json!(fingerprint),
+                Err(refusal) => said(&refusal),
+            }
+        };
+        let first = write();
+        let files = kept();
+        let hash = first.as_str().map_or_else(
+            || "0".repeat(64),
+            |written| written["sha256:".len()..].to_owned(),
+        );
+        let place = |which: &str| match which {
+            "unit" => dirs[0]
+                .join(slug)
+                .join(format!("unit-{unit}-{}.tsv", &hash[..12])),
+            "legacy" => dirs[1]
+                .join(slug)
+                .join(format!("unit-{unit}-{}.tsv", &hash[..12])),
+            _ => dirs[2]
+                .join(unit)
+                .join(slug)
+                .join(format!("reviewed-source-{}.tsv", &hash[..12])),
+        };
+        for step in case["tamper"].as_array().into_iter().flatten() {
+            let which = step[0].as_str().unwrap_or_default();
+            let op = step[1].as_str().unwrap_or_default();
+            let text = step[2]
+                .as_str()
+                .unwrap_or_default()
+                .replace("{MS}", manifest);
+            let path = place(which);
+            let earlier = place("legacy");
+            let folder = |path: &std::path::Path| {
+                std::fs::create_dir_all(path.parent().expect("a name has a folder"))
+                    .expect("a folder");
+            };
+            if op == "legacy-write" {
+                folder(&earlier);
+                std::fs::write(&earlier, text).expect("a file");
+                continue;
+            }
+            if !path.exists() || path.is_dir() {
+                continue;
+            }
+            let linked = |path: &std::path::Path| {
+                std::fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_symlink())
+            };
+            if matches!(op, "link" | "dirlink")
+                && (linked(&path) || path.parent().is_some_and(linked))
+            {
+                continue;
+            }
+            let read =
+                || String::from_utf8_lossy(&std::fs::read(&path).unwrap_or_default()).into_owned();
+            match op {
+                "crlf" => std::fs::write(&path, read().replace('\n', "\r\n")).expect("a file"),
+                "append" => std::fs::write(&path, read() + &text).expect("a file"),
+                "write" => std::fs::write(&path, text).expect("a file"),
+                "hex" => {
+                    std::fs::write(&path, focus_evidence::oracle::unhex(&text)).expect("a file")
+                }
+                "bom" => {
+                    let mut bytes = vec![0xef, 0xbb, 0xbf];
+                    bytes.extend(std::fs::read(&path).unwrap_or_default());
+                    std::fs::write(&path, bytes).expect("a file");
+                }
+                "remove" => std::fs::remove_file(&path).expect("gone"),
+                "legacy" => {
+                    folder(&earlier);
+                    std::fs::rename(&path, &earlier).expect("moved");
+                }
+                "dir" => {
+                    std::fs::remove_file(&path).expect("gone");
+                    std::fs::create_dir(&path).expect("a folder");
+                }
+                #[cfg(unix)]
+                "link" => {
+                    let moved = record.join(format!("moved-{which}.tsv"));
+                    std::fs::rename(&path, &moved).expect("moved");
+                    std::os::unix::fs::symlink(&moved, &path).expect("a link");
+                }
+                #[cfg(unix)]
+                "dirlink" => {
+                    let folder = path.parent().expect("a name has a folder");
+                    let moved = record.join(format!("moved-{which}"));
+                    std::fs::rename(folder, &moved).expect("moved");
+                    std::os::unix::fs::symlink(&moved, folder).expect("a link");
+                }
+                other => return Err(format!("no such alteration {other}")),
+            }
+        }
+        let second = write();
+        let after = kept();
+        let mut asked = vec![
+            format!("sha256:{hash}"),
+            hash.clone(),
+            format!("sha256:{}", hash.to_uppercase()),
+            format!("sha256:{}{}", &hash[..12], "0".repeat(52)),
+        ];
+        asked.extend(strings(&case["asks"]));
+        let mut units = vec![unit.to_owned()];
+        units.extend(strings(&case["units"]));
+        let read = |slug: &str, unit: &str, fingerprint: &str| -> Value {
+            match snapshot::read_unit_snapshot(&layout, &selection, slug, unit, fingerprint) {
+                Ok(None) => Value::Null,
+                Ok(Some(got)) => json!({
+                    "listing": got
+                        .listing
+                        .iter()
+                        .map(|(key, entry)| json!([key, entry]))
+                        .collect::<Vec<_>>(),
+                    "manifest": got.manifest_sha256,
+                    "serialized": got.serialized,
+                }),
+                Err(refusal) => said(&refusal),
+            }
+        };
+        Ok(json!({
+            "first": first,
+            "files": files,
+            "second": second,
+            "after": after,
+            "read": units
+                .iter()
+                .map(|unit| asked.iter().map(|fingerprint| read(slug, unit, fingerprint)).collect::<Vec<_>>())
+                .collect::<Vec<_>>(),
+            "slugs": strings(&case["slugs"])
+                .iter()
+                .map(|slug| {
+                    asked
+                        .iter()
+                        .map(|fingerprint| {
+                            let got = read(slug, unit, fingerprint);
+                            if got.get("error").is_some() { got } else { json!(!got.is_null()) }
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>(),
         }))
     })();
     let _ = std::fs::remove_dir_all(&root);
