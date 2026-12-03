@@ -164,6 +164,10 @@ function layManifestProject(root: string, c: any): void {
 const MANIFEST_HOST_MARKERS = ["source-manifest.json (", "is not valid JSON (", "cannot be read (", "cannot be resolved (", "repository root ("];
 function manifestReason(root: string, reason: string): string {
   let said = reason.split(root).join("{P}");
+  // A link that leaves the project resolves into the scratch folder that holds
+  // it, which differs between hosts: it is named {T}, as the root is {P}.
+  const parent = dirname(root);
+  if (parent.length > 1) said = said.split(parent).join("{T}");
   for (const marker of MANIFEST_HOST_MARKERS) {
     const at = said.indexOf(marker);
     if (at === -1) continue;

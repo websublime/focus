@@ -4115,7 +4115,7 @@ O que o git responde guarda-se só para esta leitura: uma leitura seguinte vê `
 | --- | --- |
 | O núcleo recebe o registo e os repositórios, e pede os repositórios só quando o manifesto lá chega | `focus-evidence` não lê o registry do trabalho, que é do lifecycle. Pedi-los no mesmo ponto que o original mantém a ordem das recusas: um manifesto malformado diz-se como tal mesmo que a linha do registry não se leia |
 | O caso do oráculo é um projeto inteiro, com repositórios git criados e com commits no próprio caso | O que se pesa é o que o git diz de uma árvore. Os dois lados criam os mesmos repositórios com os mesmos comandos (sem o `excludesFile` global da máquina), e um caso pode mudar a árvore depois dos commits (`remove`, `later`) ou partir o `HEAD` (`drop_tree`) |
-| A resposta diz o projeto `{P}` e o que o sistema disse de uma falha `<host>` | O caminho do projeto e as mensagens de erro do sistema são do host, não do port. O hash de um manifesto que diz o nome do engine é `<named>`, como no walk: difere entre os motores por construção |
+| A resposta diz o projeto `{P}`, a pasta temporária que o contém `{T}`, e o que o sistema disse de uma falha `<host>` | O caminho do projeto e as mensagens de erro do sistema são do host, não do port. Um link que sai do projeto resolve para a pasta temporária, que é `/tmp` em Linux e `/private/var/folders/…` em macOS. O hash de um manifesto que diz o nome do engine é `<named>`, como no walk: difere entre os motores por construção |
 
 **Desvios deliberados.** Nenhum comando lê ainda o manifesto, por isso não há verificação do diferencial que os alcance; as entradas em `DEVIATIONS` entram com o primeiro comando que o leia. Até lá estão nos testes do módulo e aqui:
 

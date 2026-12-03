@@ -2098,6 +2098,14 @@ const MANIFEST_HOST_MARKERS: [&str; 5] = [
 
 fn manifest_reason(root: &str, reason: &str) -> String {
     let mut said = reason.replace(root, "{P}");
+    // A link that leaves the project resolves into the scratch folder that
+    // holds it, which is `/tmp` on one host and `/private/var/folders/…` on
+    // another: it is named `{T}`, as the root is named `{P}`.
+    if let Some(parent) = std::path::Path::new(root).parent().and_then(|p| p.to_str())
+        && parent.len() > 1
+    {
+        said = said.replace(parent, "{T}");
+    }
     for marker in MANIFEST_HOST_MARKERS {
         let Some(at) = said.find(marker) else {
             continue;
