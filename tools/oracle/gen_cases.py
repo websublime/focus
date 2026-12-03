@@ -10487,8 +10487,9 @@ for paths in [["gl"], ["node_modules/pkg"], ["gl", "src"]]:
 for paths in [["gen", "dl"], ["gen"], ["gen", "dl2"]]:
     um_case(um_manifest([{"path": "gen/out.js"}]), files=dict(UM_SOURCE, **{".aidlc-source-paths.json": json.dumps({"version": 1, "paths": paths})}),
             git=UM_GIT, links=[["dl", "nope"], ["dl2", "src/a.ts"]])
-# Several links a folder holds, each refused: the first in order is the one named.
-for names in [["z", "a", "m", "b", "y", "c"], ["q", "é", "E", "e", "_", "1"], ["n9", "n10", "n1", "N2"]]:
+# Several links a folder holds, each refused: the first in order is the one named. (No two names differ only in case:
+# a host that folds case would take them for one.)
+for names in [["z", "a", "m", "b", "y", "c"], ["q", "é", "E", "f", "_", "1"], ["n9", "n10", "n1", "N2"]]:
     um_case(um_manifest([{"path": "src/many/"}]), files=dict(UM_SOURCE, **{"src/many/keep.ts": "k\n"}), git=UM_GIT,
             links=[[f"src/many/{name}", "nope"] for name in names])
 # A link whose target, inside the repository as written, is outside it once its folder is resolved.
