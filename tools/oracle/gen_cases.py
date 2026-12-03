@@ -10213,5 +10213,240 @@ for _ in range(10 * scale):
                  f"Manifest\t{sha}\t-\n{rows}", f"manifest\t{sha[:-1]}\t-\n{rows}", f"manifest\t{sha}\t-\n{rows}{rows}", "", "\n", f"manifest\t{sha}\t-\n\ta\x00b\t{'a' * 40}\n"]:
         add("unit_source", listing=[], claims=[], prefixes=[], sha=sha, text=text)
 
+# --- unit_manifest: a unit's source manifest, read and weighed against git -----------------------------------------
+# A project of the case's own: the record of one piece of work (its state file and its row in the registry, with the
+# repositories it records), the manifest under `construction/<unit>/<stage>/`, and the source around it, in git
+# repositories made and committed in the case. What git ignores, what HEAD tracks, what a folder holds and where a
+# link leads are what is weighed.
+um = random.Random(seed * 7919 + 44)
+UM_SPACE = "aidlc/spaces/default/intents"
+UM_REC = f"{UM_SPACE}/rec-1a2b3c4d"
+UM_STATE = SE_STATE
+UM_STAGE = "code-generation"
+UM_UNIT = "unit-a"
+
+
+def um_manifest(writes, stage=UM_STAGE, unit=UM_UNIT, **extra):
+    return json.dumps({"stage": stage, "unit": unit, "version": 1, "writes": writes, **extra})
+
+
+def um_case(manifest, files=None, repos=None, git=None, links=None, remove=None, later=None, stage=UM_STAGE, unit=UM_UNIT,
+            at=None, state=True, row=True):
+    laid = {}
+    if state:
+        laid[f"{UM_REC}/aidlc-state.md"] = UM_STATE
+    if row:
+        entry = {"uuid": "1a2b3c4d-0000-4000-8000-000000000000", "slug": "rec", "dirName": "rec-1a2b3c4d", "status": "in-flight"}
+        if repos is not None:
+            entry["repos"] = repos
+        laid[f"{UM_SPACE}/intents.json"] = json.dumps([entry])
+    if manifest is not None:
+        where_unit, where_stage = at or (unit, stage)
+        laid[f"{UM_REC}/construction/{where_unit}/{where_stage}/source-manifest.json"] = manifest
+    laid.update(files or {})
+    fields = {"stage": stage, "unit": unit, "files": laid, "git": git or []}
+    if links:
+        fields["links"] = links
+    if remove:
+        fields["remove"] = remove
+    if later:
+        fields["later"] = later
+    add("unit_manifest", **fields)
+
+
+UM_GIT = [{"dir": ""}]
+UM_SOURCE = {
+    "src/a.ts": "export const a = 1;\n",
+    "src/lib/b.ts": "export const b = 2;\n",
+    "src/lib/deep/c.ts": "export const c = 3;\n",
+    "src/app/[id]/page.tsx": "export default 1;\n",
+    "docs/readme.md": "# Docs\n",
+    "gen/out.js": "1;\n",
+    "logs/x.log": "x\n",
+    ".gitignore": "gen/\n*.log\n!keep.log\nsecret.ts\n",
+    "src/secret.ts": "s\n",
+    "keep.log": "k\n",
+}
+
+# The arguments, and a record that does not resolve or holds no manifest.
+for stage in ["Code-generation", "", "1-x", "code_generation", "code-generation-2", "c"]:
+    um_case(um_manifest([{"path": "src/a.ts"}], stage=stage), stage=stage)
+for unit in ["", "-a", "a/b", "a b", "u" * 80, "ü", "Unit.A_1", ".a"]:
+    um_case(um_manifest([{"path": "src/a.ts"}], unit=unit), unit=unit)
+um_case(um_manifest([{"path": "src/a.ts"}]), state=False, row=False)
+um_case(um_manifest([{"path": "src/a.ts"}]), state=False)
+um_case(None)
+um_case(um_manifest([{"path": "src/a.ts"}]), at=("unit-b", UM_STAGE))
+um_case(um_manifest([{"path": "src/a.ts"}]), at=(UM_UNIT, "functional-design"))
+um_case(None, files={f"{UM_REC}/construction/{UM_UNIT}/{UM_STAGE}/source-manifest.json": None})
+
+# The manifest's own shape.
+for text in ["", "{", "nope", "[]", "null", "\"x\"", "1", "true", "[{}]", "{\"stage\":\"code-generation\"", "\ufeff" + um_manifest([]),
+             um_manifest([]) + "\n", um_manifest([]).replace(",", ",\r\n"), json.dumps({"writes": [], "version": 1, "unit": UM_UNIT, "stage": UM_STAGE}),
+             json.dumps({"stage": UM_STAGE, "unit": UM_UNIT, "version": 1, "writes": [], "extra": 1}),
+             json.dumps({"zeta": 0, "stage": UM_STAGE, "Alpha": 1, "unit": UM_UNIT, "_": 2, "version": 1, "writes": [], "beta": 3}),
+             json.dumps({"stage": "functional-design", "unit": UM_UNIT, "version": 1, "writes": []}),
+             json.dumps({"stage": UM_STAGE, "unit": "unit-b", "version": 1, "writes": []}),
+             json.dumps({"unit": UM_UNIT, "version": 1, "writes": []}),
+             json.dumps({"stage": UM_STAGE, "version": 1, "writes": []}),
+             json.dumps({"stage": UM_STAGE, "unit": UM_UNIT, "writes": []}),
+             json.dumps({"stage": UM_STAGE, "unit": UM_UNIT, "version": 2, "writes": []}),
+             json.dumps({"stage": UM_STAGE, "unit": UM_UNIT, "version": "1", "writes": []}),
+             json.dumps({"stage": UM_STAGE, "unit": UM_UNIT, "version": 1.0, "writes": []}).replace("1.0", "1.0"),
+             json.dumps({"stage": UM_STAGE, "unit": UM_UNIT, "version": 1, "writes": []}).replace("1,", "1e0,"),
+             json.dumps({"stage": UM_STAGE, "unit": UM_UNIT, "version": 1}),
+             json.dumps({"stage": UM_STAGE, "unit": UM_UNIT, "version": 1, "writes": {}}),
+             json.dumps({"stage": UM_STAGE, "unit": UM_UNIT, "version": 1, "writes": "src/a.ts"}),
+             json.dumps({"stage": UM_STAGE, "unit": UM_UNIT, "version": 1, "writes": None}),
+             "{\"stage\":\"code-generation\",\"unit\":\"unit-a\",\"version\":1,\"writes\":[],\"writes\":[{\"path\":\"src/a.ts\"}]}",
+             "{\"stage\":\"x\",\"stage\":\"code-generation\",\"unit\":\"unit-a\",\"version\":1,\"writes\":[]}",
+             "{\"stage\":\"code-generation\",\"unit\":\"unit-a\",\"version\":1,\"writes\":[],\"__proto__\":1}",
+             "{\"stage\":\"code-generation\",\"unit\":\"unit-a\",\"version\":1,\"writes\":[],\"2\":1,\"10\":2,\"b\":3}"]:
+    um_case(text, files=UM_SOURCE, git=UM_GIT)
+
+# One write at a time, in a project of one repository.
+UM_ONE = [
+    1, None, "src/a.ts", [], {}, {"path": 1}, {"path": None}, {"repo": "api"}, {"path": "src/a.ts", "repo": 1},
+    {"path": "src/a.ts", "repo": None}, {"path": "src/a.ts", "extra": 1}, {"path": "src/a.ts", "z": 1, "a": 2, "repo": "api"},
+    {"path": "src/a.ts", "repo": ""}, {"path": "src/a.ts", "repo": "."}, {"path": "src/a.ts", "repo": "a/b"}, {"path": "src/a.ts", "repo": "api"},
+    {"path": ""}, {"path": "/src/a.ts"}, {"path": "C:/src"}, {"path": "src\\\\a.ts"}, {"path": "src/a\u0000.ts"}, {"path": "src/*.ts"},
+    {"path": "src/a?.ts"}, {"path": "src/../a.ts"}, {"path": ".."}, {"path": "./"}, {"path": "."}, {"path": "//"},
+    {"path": "src/a.ts"}, {"path": "./src//a.ts"}, {"path": "src/lib/"}, {"path": "src/lib"}, {"path": "src/lib//"}, {"path": "src/nope.ts"},
+    {"path": "src/nope/"}, {"path": "src/app/[id]/page.tsx"}, {"path": "src/app/[id]/"}, {"path": "src/app/{x}.ts"},
+    {"path": "gen/out.js"}, {"path": "gen/"}, {"path": "gen"}, {"path": "logs/x.log"}, {"path": "logs/"}, {"path": "keep.log"},
+    {"path": "src/secret.ts"}, {"path": "src/"}, {"path": ".gitignore"}, {"path": "docs/"}, {"path": "docs/readme.md"}, {"path": "new/file.ts"},
+    {"path": "aidlc/x.md"}, {"path": "aidlc/"}, {"path": "aidlc"}, {"path": ".aidlc/x"}, {"path": ".aidlc/"}, {"path": "aidlc.settings.json"},
+    {"path": "aidlc.settings.local.json"}, {"path": "aidlc.settings.json/"}, {"path": "src/aidlc/x.ts"}, {"path": ".claude/settings.json"},
+    {"path": "pkg/aidlc/spaces/s/intents/r/.aidlc-engine/x"}, {"path": "pkg/aidlc/spaces/s/intents/r/.aidlc-sensors/"},
+    {"path": "pkg/aidlc/spaces/s/intents/.aidlc-engine/x"}, {"path": "aidlc/spaces/s/intents/r/x/.aidlc-engine"},
+    {"path": "node_modules/x.js"}, {"path": ".git/config"}, {"path": ".git/"},
+]
+for write in UM_ONE:
+    um_case(um_manifest([write]), files=UM_SOURCE, git=UM_GIT)
+    um_case(um_manifest([write]), files=UM_SOURCE)
+
+# Several writes: duplicates, the order the folders are kept in, a folder and its file, and a refusal after a claim.
+for writes in [
+    [{"path": "src/a.ts"}, {"path": "./src/a.ts"}], [{"path": "src/lib/"}, {"path": "src/lib//"}], [{"path": "src/lib/"}, {"path": "src/lib/b.ts"}],
+    [{"path": "src/lib/"}, {"path": "docs/"}, {"path": "src/"}, {"path": "src/app/[id]/"}], [{"path": "src/a.ts"}, {"path": "gen/out.js"}],
+    [{"path": "src/a.ts"}, {"path": "src/nope.ts"}, {"path": "docs/readme.md"}, {"path": ".gitignore"}], [{"path": "src/a.ts"}, 1],
+    [{"path": "src/a.ts"}, {"path": "src/a.ts", "repo": "api"}], [], [{"path": "src/a.ts"}, {"path": "src/lib"}],
+    [{"path": "Z.ts"}, {"path": "a.ts"}, {"path": "B/"}, {"path": "b/"}, {"path": "\u00e9/"}, {"path": "e/"}],
+]:
+    um_case(um_manifest(writes), files=UM_SOURCE, git=UM_GIT)
+
+# What HEAD tracks: an ignored file committed before it was ignored, a folder HEAD has that is gone now, a file HEAD
+# has that is now a folder, a repository with no commit yet, and no repository at all.
+UM_TRACKED = dict(UM_SOURCE, **{"src/secret.ts": "s\n", "gen/kept.js": "k\n"})
+for write in [{"path": "src/secret.ts"}, {"path": "gen/kept.js"}, {"path": "gen/"}, {"path": "gen/out.js"}, {"path": "src/lib"}, {"path": "src/lib/"},
+              {"path": "src/a.ts"}, {"path": "src/a.ts/"}]:
+    um_case(um_manifest([write]), files=UM_TRACKED, git=[{"dir": "", "add": ["src/secret.ts", "gen/kept.js", "src/lib/b.ts", "src/a.ts", ".gitignore"]}])
+for write in [{"path": "src/lib"}, {"path": "src/lib/"}, {"path": "src/lib/b.ts"}]:
+    um_case(um_manifest([write]), files=UM_SOURCE, git=UM_GIT, remove=["src/lib"])
+    um_case(um_manifest([write]), files=UM_SOURCE, git=UM_GIT, remove=["src/lib"], later={"src/lib": "now a file\n"})
+for write in [{"path": "src/a.ts"}, {"path": "src/a.ts/"}]:
+    um_case(um_manifest([write]), files=UM_SOURCE, git=UM_GIT, remove=["src/a.ts"], later={"src/a.ts/x.ts": "x\n"})
+for write in [{"path": "src/a.ts"}, {"path": "gen/out.js"}, {"path": "gen/"}, {"path": "src/"}, {"path": "src/lib"}]:
+    um_case(um_manifest([write]), files=UM_SOURCE, git=[{"dir": "", "add": []}])
+for write in [{"path": "gen/out.js"}, {"path": "src/lib"}, {"path": "src/"}]:
+    um_case(um_manifest([write]), files=dict(UM_SOURCE, **{".git": "gitdir: nowhere\n"}))
+
+# An embedded repository: a gitlink claimed as a file, and as a folder.
+UM_EMBED = dict(UM_SOURCE, **{"vendor/lib/x.ts": "x\n"})
+for write in [{"path": "vendor/lib"}, {"path": "vendor/lib/"}, {"path": "vendor/lib/x.ts"}, {"path": "vendor/"}]:
+    um_case(um_manifest([write]), files=UM_EMBED, git=[{"dir": "vendor/lib"}, {"dir": ""}])
+    um_case(um_manifest([write]), files=UM_EMBED, git=[{"dir": ""}, {"dir": "vendor/lib"}])
+
+# The project's registry: an ignored path that is source after all, directly, by a folder above it, or not.
+for registry in [{"version": 1, "paths": ["gen/out.js"]}, {"version": 1, "paths": ["gen"]}, {"version": 1, "paths": ["gen/other.js"]},
+                 {"version": 1, "paths": ["logs/"]}, {"version": 2, "paths": ["gen"]}, {"version": 1, "paths": ["aidlc/x"]}, {"version": 1, "paths": ["../gen"]},
+                 {"version": 1, "exclude": ["gen"]}, {"version": 1, "paths": ["gen/out.js", "missing/x"]}]:
+    for write in [{"path": "gen/out.js"}, {"path": "gen/"}, {"path": "logs/x.log"}, {"path": "logs/"}]:
+        um_case(um_manifest([write]), files=dict(UM_SOURCE, **{".aidlc-source-paths.json": json.dumps(registry)}), git=UM_GIT)
+um_case(um_manifest([{"path": "gen/out.js"}]), files=dict(UM_SOURCE, **{".aidlc-source-paths.json": "{"}), git=UM_GIT)
+
+# Links: a claim through a linked folder, a claim that is a link, a folder that holds links, and where each leads.
+UM_LINKS = [
+    ("src/link.ts", "a.ts"), ("src/abs.ts", "{P}/src/a.ts"), ("src/dir", "lib"), ("src/out.ts", "../../outside.ts"), ("src/outdir", "{P}/.."),
+    ("src/dangling.ts", "nope.ts"), ("src/loop1", "loop2"), ("src/loop2", "loop1"), ("src/chain1", "chain2"), ("src/chain2", "a.ts"),
+    ("src/engine.ts", "../aidlc/spaces/default/intents/intents.json"), ("src/ignored.js", "../gen/out.js"), ("src/gendir", "../gen"),
+    ("src/self", "."), ("src/up", ".."), ("src/settings", "../aidlc.settings.json"), ("src/tracked.ts", "secret.ts"),
+]
+for name, target in UM_LINKS:
+    for write in [{"path": name}, {"path": name + "/"}, {"path": name + "/x.ts"}]:
+        um_case(um_manifest([write]), files=UM_SOURCE, git=UM_GIT, links=[[name, target]])
+# Chains of links: one that loops, one that ends, and one that passes through a linked folder out of the repository.
+for links in [[["src/loop1", "loop2"], ["src/loop2", "loop1"]], [["src/loop1", "loop1"]], [["src/chain1", "chain2"], ["src/chain2", "a.ts"]],
+              [["src/chain1", "chain2"], ["src/chain2", "lib"]], [["src/chain1", "chain2"], ["src/chain2", "../gen/out.js"]]]:
+    for write in [{"path": links[0][0]}, {"path": links[0][0] + "/"}, {"path": "src/"}]:
+        um_case(um_manifest([write]), files=UM_SOURCE, git=UM_GIT, links=links)
+for links in [[["src/lib/link.ts", "b.ts"]], [["src/lib/deep/up", "../.."]], [["src/lib/out", "{P}/../x"]], [["src/lib/gen", "../../gen"]],
+              [["src/lib/x", "deep"], ["src/lib/a", "b.ts"]], [["src/lib/g.js", "../../gen/out.js"]], [["src/lib/d", "nope"]]]:
+    for write in [{"path": "src/lib/"}, {"path": "src/"}, {"path": "src/lib/deep/"}]:
+        um_case(um_manifest([write]), files=UM_SOURCE, git=UM_GIT, links=links)
+um_case(um_manifest([{"path": "src/far"}]), files=UM_SOURCE, git=UM_GIT, links=[[f"src/far{i}", f"far{i + 1}"] for i in range(45)] + [["src/far", "far0"]])
+um_case(um_manifest([{"path": "src/far"}]), files=UM_SOURCE, git=UM_GIT, links=[[f"src/far{i}", f"far{i + 1}"] for i in range(38)] + [["src/far", "far0"], ["src/far38", "a.ts"]])
+# A harness's own tree beside the source, reached through a link.
+UM_HARNESS = dict(UM_SOURCE, **{".claude/tools/data/harness.json": json.dumps({"name": "claude"}), ".claude/agents/x.md": "x\n", ".tool/tools/data/harness.json": "{\"name\": \" \"}", ".tool/x": "x\n"})
+for target in ["../.claude/agents/x.md", "../.claude", "../.tool/x"]:
+    um_case(um_manifest([{"path": "src/h"}]), files=UM_HARNESS, git=UM_GIT, links=[["src/h", target]])
+    um_case(um_manifest([{"path": "src/h"}]), files=UM_HARNESS, git=UM_GIT, links=[["src/h", target]], repos=[""])
+
+# A project of several repositories.
+UM_MULTI = {f"{repo}/{rel}": text for repo in ["api", "web"] for rel, text in UM_SOURCE.items()}
+UM_MULTI_GIT = [{"dir": "api"}, {"dir": "web"}]
+for repos in [["api", "web"], ["api"], ["web", "api"], [], ["api", "api"], ["Api"], ["nope"]]:
+    for writes in [[{"path": "src/a.ts"}], [{"path": "src/a.ts", "repo": "api"}], [{"path": "src/a.ts", "repo": "web"}, {"path": "src/lib/", "repo": "api"}],
+                   [{"path": "gen/out.js", "repo": "api"}], [{"path": "src/a.ts", "repo": "other"}], [{"path": "src/a.ts", "repo": "api"}, {"path": "src/a.ts", "repo": "web"}],
+                   [{"path": "src/a.ts", "repo": "api"}, {"path": "./src/a.ts", "repo": "api"}], [{"path": "api/src/a.ts"}], [{"path": "aidlc/x"}],
+                   [{"path": "aidlc/x", "repo": "api"}], [{"path": "aidlc.settings.json", "repo": "api"}], [{"path": "src/l", "repo": "api"}]]:
+        um_case(um_manifest(writes), files=UM_MULTI, git=UM_MULTI_GIT, repos=repos, links=[["api/src/l", "../../web/src/a.ts"]])
+um_case(um_manifest([{"path": "src/a.ts", "repo": "api"}]), files=UM_MULTI, git=[{"dir": "api"}], repos=["api", "web"])
+um_case(um_manifest([{"path": "src/a.ts", "repo": "web"}]), files=UM_MULTI, git=[{"dir": "api"}], repos=["api", "web"])
+um_case(um_manifest([{"path": "src/a.ts", "repo": "web"}]), files={"api/src/a.ts": "a\n"}, git=[{"dir": "api"}], repos=["api", "web"])
+for write in [{"path": "src/x", "repo": "api"}, {"path": "src/", "repo": "api"}]:
+    um_case(um_manifest([write]), files=dict(UM_MULTI, **{"web/d/z": "z\n"}), git=UM_MULTI_GIT, repos=["api", "web"],
+            links=[["api/src/x", "outl/y"], ["api/src/outl", "../../web/d"], ["web/d/y", "z"]])
+um_case(um_manifest([{"path": "x/", "repo": "api"}]), files=UM_MULTI, git=UM_MULTI_GIT, repos=["api", "web"],
+        links=[["api/x/in", "../src/a.ts"], ["api/x/out", "../../web/src/a.ts"]])
+
+# Ignore rules: negations, a folder ignored whole, a rule in a nested .gitignore, rules that name a claim's parent.
+for rules, write in [("*.ts\n!a.ts\n", "src/a.ts"), ("*.ts\n!a.ts\n", "src/lib/b.ts"), ("src/\n", "src/a.ts"), ("src/\n!src/a.ts\n", "src/a.ts"),
+                     ("src/*\n!src/a.ts\n", "src/a.ts"), ("lib\n", "src/lib/"), ("lib\n", "src/"), ("deep/\n", "src/lib/"), ("/src/lib/deep/c.ts\n", "src/lib/"),
+                     ("#comment\n\n", "src/a.ts"), ("\\#a.ts\n", "src/a.ts"), ("a.ts \n", "src/a.ts"), ("[ab].ts\n", "src/a.ts"), ("**/deep\n", "src/lib/deep/"),
+                     ("page.tsx\n", "src/app/[id]/"), ("[id]\n", "src/app/[id]/page.tsx")]:
+    um_case(um_manifest([{"path": write}]), files=dict(UM_SOURCE, **{".gitignore": rules}), git=UM_GIT)
+um_case(um_manifest([{"path": "src/lib/"}]), files=dict(UM_SOURCE, **{"src/lib/.gitignore": "*.ts\n"}), git=UM_GIT)
+um_case(um_manifest([{"path": "src/lib/b.ts"}]), files=dict(UM_SOURCE, **{"src/lib/.gitignore": "*.ts\n"}), git=UM_GIT)
+um_case(um_manifest([{"path": "src/a.ts"}, {"path": "src/lib/"}, {"path": "gen/"}]), files=dict(UM_SOURCE, **{".git/info/exclude": "src/lib/deep/\n"}), git=UM_GIT)
+um_case(um_manifest([{"path": "src/lib/"}]), files=dict(UM_SOURCE, **{".git/info/exclude": "src/lib/deep/\n"}), git=UM_GIT)
+
+# Drawn at random: a tree of source with some of it ignored, committed or not, and a manifest of claims over it.
+UM_NAMES = ["src", "lib", "app", "a.ts", "b.py", "c.go", "gen", "out", "x", "[id]", "\u00e9t\u00e9", "Docs", "logs", "build", "a b"]
+for _ in range(60 * scale):
+    tree = {}
+    for _ in range(um.randint(1, 8)):
+        rel = "/".join(um.choice(UM_NAMES) for _ in range(um.randint(1, 4)))
+        if any(rel == other or rel.startswith(other + "/") or other.startswith(rel + "/") for other in tree):
+            continue
+        tree[rel] = f"{rel}\n"
+    rules = "".join(f"{um.choice(['', '!', '/'])}{um.choice(UM_NAMES)}{um.choice(['', '/', '*'])}\n" for _ in range(um.randint(0, 3)))
+    if rules:
+        tree[".gitignore"] = rules
+    paths = list(tree) + [p.rsplit("/", 1)[0] for p in tree if "/" in p] + ["nope.ts", "src/"]
+    writes = []
+    for _ in range(um.randint(0, 4)):
+        path = um.choice(paths)
+        path += um.choice(["", "", "/"]) if not path.endswith("/") else ""
+        writes.append({"path": um.choice(["", "./"]) + path})
+    git = um.choice([UM_GIT, UM_GIT, [], [{"dir": "", "add": [p for p in tree if um.random() < 0.5] or []}]])
+    links = []
+    if um.random() < 0.3 and tree:
+        target = um.choice(list(tree) + ["nope", "../out"])
+        links = [["l" + str(um.randint(0, 9)), target]]
+        writes.append({"path": links[0][0] + um.choice(["", "/"])})
+    um.shuffle(writes)
+    um_case(um_manifest(writes), files=tree, git=git, links=links or None)
+
 for case in cases:
     sys.stdout.write(json.dumps(case, ensure_ascii=False) + "\n")
