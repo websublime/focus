@@ -80,6 +80,7 @@ fn every_lifecycle_case_gets_upstreams_answer() {
         (0, 0, 0, 0, 0);
     let (mut manifests, mut claimed, mut ignored, mut through_links, mut unrecorded) =
         (0, 0, 0, 0, 0);
+    let (mut unit_snapshots, mut unit_written, mut unit_read) = (0, 0, 0);
     let folds_case = filesystem_folds_case();
     let mut folded = 0;
     let mut differing = Vec::new();
@@ -236,6 +237,18 @@ fn every_lifecycle_case_gets_upstreams_answer() {
             ignored += usize::from(reason.contains("ignored"));
             through_links += usize::from(reason.contains("symlink"));
             unrecorded += usize::from(out["unrecorded"].is_string());
+        } else if kind == "unit_snapshot" {
+            // A unit's snapshot: written twice, and read back.
+            assert!(out.get("error").is_none(), "{}: {out}", case["id"]);
+            unit_snapshots += 1;
+            unit_written += usize::from(out["first"].is_string());
+            unit_read += out["read"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .flat_map(|row| row.as_array().cloned().unwrap_or_default())
+                .filter(|read| read["listing"].is_array())
+                .count();
         } else if kind == "guard_attempt" {
             // The attempt as a guard sees it: a request that waits, one to
             // ask again, a repair the reviewer asked for; the recovery
@@ -503,6 +516,10 @@ fn every_lifecycle_case_gets_upstreams_answer() {
                 && through_links >= 90
                 && unrecorded >= if folds_case { 28 } else { 35 }),
         "{manifests} {through_links} {unrecorded}"
+    );
+    assert!(
+        unit_snapshots >= 480 && unit_written >= 440 && unit_read >= 320,
+        "{unit_snapshots} {unit_written} {unit_read}"
     );
     // (Only the few cases of a repository registered as `Api` are left out.)
     assert!(folded <= 12, "{folded}");

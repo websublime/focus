@@ -7497,6 +7497,119 @@ for steps in ([("baseline", "rootlink", None)], [("workspace", "rootlink", None)
               [("baseline", "rootlink", None), ("baseline", "legacy-write", "garbage\n")]):
     ss_add(SS_LISTING, fingerprint="1" * 64, tamper=steps, current=SS_NOW, posix=any(op == "rootlink" for _, op, _ in steps))
 
+# A unit's snapshot, in a project of the case's own: written into the record beside the unit's manifest and into the
+# engine's folder, altered, written again, and read back under each fingerprint and unit name a row could carry.
+us = random.Random(seed * 7919 + 45)
+US_UNITS = ["unit-a", "auth", "u1-note-store", "A", "9lives", "with.dot", "under_score", "a-b", "x" * 64]
+US_BAD_UNITS = ["", "-a", ".a", "a/b", "..", "a b", "é", "x" * 65, "a\n", "_a", "a\\b"]
+US_ROW = "\tsrc/new.ts\t100644\t" + "c" * 40 + "\n"
+US_OPS = [("crlf", None), ("append", "x\n"), ("append", US_ROW), ("append", "\r\n"), ("write", ""), ("write", "manifest\t{MS}\t-\n"),
+          ("write", "manifest\t{MS}\t-"), ("write", "manifest\t{MS}\t-\n" + US_ROW), ("write", "Manifest\t{MS}\t-\n"), ("write", "manifest\t{MS}\t-\t\n"),
+          ("write", "manifest\t" + "A" * 64 + "\t-\n"), ("write", "manifest\t{MS}\t-\n\tsrc/a\x00b\t100644\t" + "c" * 40 + "\n"),
+          ("write", "workspace\t{MS}\t-\n"), ("hex", "ff"), ("bom", None), ("remove", None), ("legacy", None), ("legacy-write", "garbage\n"),
+          ("legacy-write", ""), ("dir", None)]
+US_LINK_OPS = [("link", None), ("dirlink", None)]
+
+
+def us_listing(count, repos=("",)):
+    seen = {}
+    while len(seen) < count:
+        seen[us.choice(repos) + "\x00" + us.choice(SS_PATHS)] = us.choice(SL_MODES) + " " + "".join(us.choice(SL_HEX) for _ in range(40)) if us.random() < 0.8 else "".join(us.choice(SL_HEX) for _ in range(us.choice([40, 64])))
+    return [[key, entry] for key, entry in seen.items()]
+
+
+def us_model(listing):
+    claims, prefixes = [], []
+    for key, _ in listing:
+        roll = us.random()
+        if roll < 0.4:
+            claims.append(key)
+        elif roll < 0.55 and "/" in key:
+            prefixes.append(key[: key.rindex("/") + 1])
+    if us.random() < 0.3:
+        claims.append(us.choice(["", "api"]) + "\x00" + us.choice(SS_PATHS))
+    if us.random() < 0.2:
+        prefixes.append(us.choice(["\x00", "\x00src/", "api\x00", "\x00s"]))
+    return claims, sorted(set(prefixes))
+
+
+def us_add(listing, claims, prefixes, unit="unit-a", slug="code-generation", manifest=None, tamper=(), asks=(), units=(), slugs=(), files=None, state=SE_STATE,
+           links=None, posix=False):
+    case = {"slug": slug, "unit": unit, "files": dict(RV_ACTIVE) if files is None else files, "state": state, "listing": listing, "claims": claims,
+            "prefixes": prefixes, "manifest": "".join(us.choice(SL_HEX) for _ in range(64)) if manifest is None else manifest,
+            "tamper": [list(step) for step in tamper], "asks": list(asks), "units": list(units), "slugs": list(slugs)}
+    if links:
+        case["links"] = links
+    if posix or links:
+        case["posix"] = True
+    add("unit_snapshot", **case)
+
+
+for _ in range(60 * scale):
+    listing = us_listing(us.randint(0, 6), repos=us.choice([("",), ("",), ("api", "web-app"), ("", "api")]))
+    claims, prefixes = us_model(listing)
+    steps = []
+    for _ in range(us.choice([0, 1, 1, 1, 2, 2, 3])):
+        op, arg = us.choice(US_LINK_OPS if us.random() < 0.1 else US_OPS)
+        steps.append((us.choice(["unit", "evidence"]), op, arg))
+    us_add(listing, claims, prefixes, unit=us.choice(US_UNITS), slug=us.choice(SS_SLUGS), tamper=steps,
+           asks=us.sample(["", "sha256:", "x", "sha256:" + "0" * 64, "1" * 64, "sha256:zz"], us.randint(0, 2)),
+           units=us.sample(US_UNITS + US_BAD_UNITS, us.randint(0, 2)), slugs=us.sample(SS_SLUGS + SS_BAD_SLUGS, us.randint(0, 2)),
+           posix=any(op in ("link", "dirlink") for _, op, _ in steps))
+# A stage or a unit with no name of one, a manifest's hash that is none, no piece of work, and listings that cannot be written.
+US_LISTING = [["\x00src/a.ts", "100644 " + SC_OID], ["\x00README.md", "100755 " + "b" * 40], ["\x00a\tb", "c" * 40], ["\x00src/lib/b.ts", "100644 " + "d" * 40],
+              ["api\x00src/x.ts", "100644 " + "e" * 40]]
+US_CLAIMS = (["\x00src/a.ts", "\x00a\tb", "\x00gone.ts"], ["\x00src/lib/", "api\x00"])
+for slug in SS_BAD_SLUGS:
+    us_add(US_LISTING, *US_CLAIMS, slug=slug)
+for unit in US_BAD_UNITS:
+    us_add(US_LISTING, *US_CLAIMS, unit=unit)
+for manifest in ("A" * 64, "a" * 63, "a" * 65, "sha256:" + "a" * 64, "", "g" * 64, "a" * 64 + "\n"):
+    us_add(US_LISTING, *US_CLAIMS, manifest=manifest)
+for files, state in (({}, SE_STATE), ({"intents/active-intent": "gone-00000000\n"}, SE_STATE), (dict(RV_ACTIVE), None), ({}, None)):
+    us_add(US_LISTING, *US_CLAIMS, files=files, state=state)
+for key, entry in (("src/a.ts", "100644 " + SC_OID), ("\x00src/a.ts", "100644"), ("\x00src/a.ts", "100644 " + SC_OID.upper()), ("\x00", SC_OID),
+                   ("-x\x00a", SC_OID), ("api\x00src\x00a", SC_OID)):
+    us_add([[key, entry]], [key], [])
+    us_add([[key, entry]], [], [])
+    us_add([[key, entry]], [], ["\x00"])
+# Claims that cover nothing, everything, and each edge of a folder's prefix.
+for claims, prefixes in (([], []), ([], ["\x00"]), ([], [""]), ([], ["\x00src"]), ([], ["\x00src/"]), ([], ["\x00SRC/"]), (["\x00src/a.ts/"], []),
+                         (["src/a.ts"], []), ([], ["api\x00src/"]), ([], ["\x00src/lib/", "\x00src/"]), (["\x00README.md", "\x00README.md"], [])):
+    us_add(US_LISTING, claims, prefixes, manifest="1" * 64)
+# Each alteration by itself, of each copy, over one listing; then with the earlier folder holding a copy too.
+for which in ("unit", "evidence"):
+    for op, arg in US_OPS:
+        us_add(US_LISTING, *US_CLAIMS, manifest="1" * 64, tamper=[(which, op, arg)], units=["auth"], slugs=["build-and-test"])
+        us_add(US_LISTING, *US_CLAIMS, manifest="1" * 64, tamper=[(which, "legacy-write", "manifest\t{MS}\t-\n"), (which, op, arg)])
+    for op, arg in US_LINK_OPS:
+        us_add(US_LISTING, *US_CLAIMS, manifest="1" * 64, tamper=[(which, op, arg)], posix=True)
+        us_add(US_LISTING, *US_CLAIMS, manifest="1" * 64, tamper=[(which, op, arg), (which, "legacy-write", "garbage\n")], posix=True)
+# A record's folders behind a link before anything is written: the unit's folder, construction, the engine's folder.
+for rel in ("construction", "construction/unit-a", "construction/unit-a/code-generation", ".aidlc-engine", ".aidlc-engine/source-review",
+            ".aidlc-engine/source-review/code-generation"):
+    us_add(US_LISTING, *US_CLAIMS, manifest="1" * 64, files={**RV_ACTIVE, "elsewhere/keep": "k\n"}, links={f"{RV_RECORD}/{rel}": "elsewhere"})
+# A file or a folder already where a copy goes.
+for rel in ("construction", "construction/unit-a", "construction/unit-a/code-generation", ".aidlc-engine/source-review/code-generation"):
+    us_add(US_LISTING, *US_CLAIMS, manifest="1" * 64, files={**RV_ACTIVE, f"{RV_RECORD}/{rel}": "x\n"})
+# A snapshot laid as a row names it, by the hash of its bytes as they lie: CRLF line ends, a BOM, a header that is none,
+# a row no key can be made of, in the engine's folder or the earlier one, and only beside the manifest (which is never read).
+for content in ("manifest\t" + "1" * 64 + "\t-\r\n\tsrc/a.ts\t100644\t" + "c" * 40 + "\r\n", "manifest\t" + "1" * 64 + "\t-\n",
+                "\ufeffmanifest\t" + "1" * 64 + "\t-\n", "manifest\t" + "1" * 64 + "\t-", "manifest\t" + "1" * 64 + "\t-\n\tsrc/a\x00b\t100644\t" + "c" * 40 + "\n",
+                "manifest\t" + "1" * 64 + "\t-\n\tsrc/a.ts\t100644\t" + "c" * 40 + "\n\tsrc/a\x00b\t" + "d" * 40 + "\r\n", "", "\n",
+                "manifest\t" + "1" * 64 + "\t-\r\n", "manifest\t" + "1" * 64 + "\t-\n\tsrc/b.ts\t100644\t" + "c" * 40 + "\n\tsrc/a.ts\t" + "d" * 40 + "\n"):
+    digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
+    for folder in (".aidlc-engine/source-review/code-generation", ".aidlc-source-review/code-generation", "construction/unit-a/code-generation"):
+        name = f"reviewed-source-{digest[:12]}.tsv" if folder.startswith("construction") else f"unit-unit-a-{digest[:12]}.tsv"
+        us_add([], [], [], manifest="1" * 64, asks=["sha256:" + digest], units=["unit-b"],
+               files={**RV_ACTIVE, f"{RV_RECORD}/{folder}/{name}": content})
+# A snapshot lying where a stage's or a unit's name that is none would put it is not read.
+for slug, unit in (("a/b", "unit-a"), ("1a", "unit-a"), ("code-generation", "a/b"), ("code-generation", "-a"), ("code-generation", "unit-a")):
+    content = "manifest\t" + "1" * 64 + "\t-\n"
+    digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
+    us_add([], [], [], manifest="2" * 64, asks=["sha256:" + digest], units=[unit], slugs=[slug],
+           files={**RV_ACTIVE, f"{RV_RECORD}/.aidlc-engine/source-review/{slug}/unit-{unit}-{digest[:12]}.tsv": content})
+
 # --- The review receipts that still stand (focus-lifecycle) ------------------
 #
 # A stage's ledger after its attempt's boundary, weighed against the files: requests and verdicts of each era, with the
