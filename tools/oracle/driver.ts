@@ -7,7 +7,7 @@
 // that owns the kind). The two outputs are compared as text, so key order is
 // part of the answer.
 import {
-  appendFileSync, chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync,
+  appendFileSync, chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, symlinkSync,
   utimesSync, writeFileSync,
 } from "node:fs";
 import { createHash } from "node:crypto";
@@ -119,6 +119,78 @@ function layProject(c: any): string {
     linkSync(join(space, target), join(space, rel));
   }
   return root;
+}
+
+// The project of a `unit_manifest` case, laid out the same way by `focus-lifecycle`'s oracle.
+function layManifestProject(root: string, c: any): void {
+  const write = (rel: string, text: string | null) => {
+    const path = join(root, rel);
+    if (text === null) mkdirSync(path, { recursive: true });
+    else {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, text);
+    }
+  };
+  for (const [rel, text] of Object.entries(c.files as Record<string, string | null>)) write(rel, text);
+  for (const [rel, target] of (c.links ?? []) as [string, string][]) {
+    mkdirSync(dirname(join(root, rel)), { recursive: true });
+    symlinkSync(target.split("{P}").join(root), join(root, rel));
+  }
+  for (const step of (c.git ?? []) as { dir: string; add?: string[]; drop_tree?: boolean }[]) {
+    const dir = join(root, step.dir);
+    const run = (...args: string[]) => {
+      const ran = Bun.spawnSync(["git", "-C", dir, ...args], { stdout: "ignore", stderr: "ignore" });
+      if (ran.exitCode !== 0) throw new Error(`git ${args.join(" ")} failed in ${step.dir || "."}`);
+    };
+    run("init", "-q");
+    run("config", "user.email", "oracle@example.invalid");
+    run("config", "user.name", "oracle");
+    run("config", "commit.gpgsign", "false");
+    run("config", "core.excludesFile", join(root, ".no-global-excludes"));
+    if (step.add === undefined) run("add", "-A");
+    else if (step.add.length > 0) run("add", "-f", "--", ...step.add);
+    run("commit", "-q", "--allow-empty", "-m", "oracle");
+    // A repository whose HEAD names a commit git can no longer list: its root tree's object removed.
+    if (step.drop_tree) {
+      const tree = Bun.spawnSync(["git", "-C", dir, "rev-parse", "HEAD^{tree}"]).stdout.toString().trim();
+      rmSync(join(dir, ".git", "objects", tree.slice(0, 2), tree.slice(2)), { force: true });
+    }
+  }
+  for (const rel of (c.remove ?? []) as string[]) rmSync(join(root, rel), { recursive: true, force: true });
+  for (const [rel, text] of Object.entries((c.later ?? {}) as Record<string, string | null>)) write(rel, text);
+}
+
+// What the host says of a failure is its own: both sides cut it out of the reason.
+const MANIFEST_HOST_MARKERS = ["source-manifest.json (", "is not valid JSON (", "cannot be read (", "cannot be resolved (", "repository root ("];
+function manifestReason(root: string, reason: string): string {
+  let said = reason.split(root).join("{P}");
+  // A link that leaves the project resolves into the scratch folder that holds
+  // it, which differs between hosts: it is named {T}, as the root is {P}.
+  const parent = dirname(root);
+  if (parent.length > 1) said = said.split(parent).join("{T}");
+  for (const marker of MANIFEST_HOST_MARKERS) {
+    const at = said.indexOf(marker);
+    if (at === -1) continue;
+    const start = at + marker.length;
+    let end = said.indexOf("). Source claims", start);
+    if (end === -1) end = said.lastIndexOf(")");
+    said = `${said.slice(0, start)}<host>${said.slice(end)}`;
+    break;
+  }
+  return said;
+}
+
+function manifestAnswer(root: string, read: any, raw: string | undefined, named: boolean): unknown {
+  const said = (value: string | null) => (named && value !== null ? "<named>" : value);
+  if (!read.ok) return { ok: false, reason: manifestReason(root, read.reason), unrecorded: read.unrecordedRepo ?? null };
+  return {
+    ok: true,
+    writes: read.manifest.writes,
+    claims: [...read.claims].sort(),
+    prefixes: read.prefixes,
+    sha: said(read.rawBytesSha256),
+    raw: said(raw ?? null),
+  };
 }
 
 // What the walk that took the .NET output directories gave for the last source_walk case that was asked.
@@ -864,6 +936,23 @@ async function answer(c: Record<string, any>): Promise<unknown> {
         }
       }
       return out;
+    }
+    case "unit_manifest": {
+      // A unit's source manifest read in a project of the case's own: `files` (null a folder) and `links` from the
+      // project's root, `git` repositories made and committed in order, then `remove` and `later` for what changed
+      // after the commits. The answer names the project `{P}`, and what the host said of a failure `<host>`.
+      const root = realpathSync(mkdtempSync(join(tmpdir(), "focus-oracle-manifest-")));
+      try {
+        layManifestProject(root, c);
+        const read = libPrivate.readUnitSourceManifest(root, c.stage, c.unit);
+        // The hash is over the manifest's bytes: one that holds the engine's name differs between the engines by
+        // construction.
+        const named = Object.entries(c.files as Record<string, string | null>)
+          .some(([rel, text]) => rel.endsWith("source-manifest.json") && text !== null && /aidlc/i.test(text));
+        return manifestAnswer(root, read, read.ok ? libPrivate.rawFingerprintForm(read.rawBytesSha256) : undefined, named);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
     }
     case "source_changed": {
       // A recorded listing as today's walk would take it, what changed between it and the current one, and paths

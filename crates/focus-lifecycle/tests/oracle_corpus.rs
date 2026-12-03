@@ -78,6 +78,10 @@ fn every_lifecycle_case_gets_upstreams_answer() {
         (0, 0, 0, 0, 0);
     let (mut paused_units, mut set_aside, mut in_waves, mut mixed, mut used_before) =
         (0, 0, 0, 0, 0);
+    let (mut manifests, mut claimed, mut ignored, mut through_links, mut unrecorded) =
+        (0, 0, 0, 0, 0);
+    let folds_case = filesystem_folds_case();
+    let mut folded = 0;
     let mut differing = Vec::new();
     for (line, want) in cases.iter().zip(&expected) {
         let case: Value = focus_js::json::parse(line).unwrap();
@@ -90,7 +94,19 @@ fn every_lifecycle_case_gets_upstreams_answer() {
         let has = |key: &str| case[key].as_object().is_some_and(|map| !map.is_empty());
         // And one marked `posix` rests on what such a host says of a path
         // that goes through a file.
-        if cfg!(windows) && (has("links") || has("hard") || case["posix"] == true) {
+        // (A manifest's case gives its links as a list.)
+        let listed = case["links"]
+            .as_array()
+            .is_some_and(|links| !links.is_empty());
+        if cfg!(windows) && (has("links") || listed || has("hard") || case["posix"] == true) {
+            continue;
+        }
+        // A manifest's case that registers a repository by a name that
+        // differs only in case from its folder asks what a filesystem that
+        // tells the two apart says: where the filesystem folds case (macOS),
+        // the folder is found under either name, by upstream as by Focus.
+        if folds_case && registers_by_folded_name(&case) {
+            folded += 1;
             continue;
         }
         let out = run_case(&wf, &case);
@@ -209,6 +225,17 @@ fn every_lifecycle_case_gets_upstreams_answer() {
             in_waves += usize::from(out["mode"] == "wave");
             mixed += usize::from(out["mode"] == "mixed");
             used_before += usize::from(out["inUse"] == true && out["mode"] == "none");
+        } else if kind == "unit_manifest" {
+            // A unit's manifest: its claims, or why there are none: what
+            // git ignores, where a link leads, a repository the piece of
+            // work does not record.
+            assert!(out.get("error").is_none(), "{}: {out}", case["id"]);
+            manifests += 1;
+            claimed += usize::from(out["ok"] == true);
+            let reason = out["reason"].as_str().unwrap_or_default();
+            ignored += usize::from(reason.contains("ignored"));
+            through_links += usize::from(reason.contains("symlink"));
+            unrecorded += usize::from(out["unrecorded"].is_string());
         } else if kind == "guard_attempt" {
             // The attempt as a guard sees it: a request that waits, one to
             // ask again, a repair the reviewer asked for; the recovery
@@ -464,6 +491,21 @@ fn every_lifecycle_case_gets_upstreams_answer() {
         in_waves >= 40 && mixed >= 200 && used_before >= 380,
         "{in_waves} {mixed} {used_before}"
     );
+    // (Where links are not files, the cases with one are left out, and
+    // with them every case of several repositories.)
+    assert!(
+        manifests >= 530 && claimed >= 250 && ignored >= 75,
+        "{manifests} {claimed} {ignored}"
+    );
+    assert!(
+        cfg!(windows)
+            || (manifests >= 830
+                && through_links >= 90
+                && unrecorded >= if folds_case { 28 } else { 35 }),
+        "{manifests} {through_links} {unrecorded}"
+    );
+    // (Only the few cases of a repository registered as `Api` are left out.)
+    assert!(folded <= 12, "{folded}");
     assert!(
         differing.is_empty(),
         "{} lifecycle cases differ from upstream; first:\n{}",
@@ -475,4 +517,40 @@ fn every_lifecycle_case_gets_upstreams_answer() {
             .collect::<Vec<_>>()
             .join("\n")
     );
+}
+
+/// Whether the filesystem the scratch projects are laid on finds `A` under
+/// the name `a`.
+fn filesystem_folds_case() -> bool {
+    let probe = std::env::temp_dir().join(format!("focus-case-probe-{}", std::process::id()));
+    let _ = std::fs::create_dir_all(&probe);
+    let _ = std::fs::write(probe.join("a"), "");
+    let folds = probe.join("A").exists();
+    let _ = std::fs::remove_dir_all(&probe);
+    folds
+}
+
+/// Whether a manifest's case registers a repository whose name is not one
+/// of its repositories' folders but differs from one only in case.
+fn registers_by_folded_name(case: &Value) -> bool {
+    let dirs: Vec<&str> = case["git"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|git| git["dir"].as_str())
+        .collect();
+    let registered: Vec<String> = case["files"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(path, _)| path.ends_with("intents/intents.json"))
+        .filter_map(|(_, text)| text.as_str())
+        .filter_map(|text| focus_js::json::parse(text).ok())
+        .flat_map(|rows: Value| rows.as_array().cloned().unwrap_or_default())
+        .flat_map(|row| row["repos"].as_array().cloned().unwrap_or_default())
+        .filter_map(|repo| repo.as_str().map(str::to_owned))
+        .collect();
+    registered.iter().any(|repo| {
+        !dirs.contains(&repo.as_str()) && dirs.iter().any(|dir| dir.eq_ignore_ascii_case(repo))
+    })
 }

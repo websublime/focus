@@ -16,7 +16,7 @@ use crate::review_attempt;
 use crate::workflow::Workflow;
 
 /// The case kinds this crate answers.
-pub const KINDS: [&str; 15] = [
+pub const KINDS: [&str; 16] = [
     "run_floor",
     "unit_lifecycle",
     "review_window",
@@ -32,6 +32,7 @@ pub const KINDS: [&str; 15] = [
     "review_derived",
     "guard_attempt",
     "guard_series",
+    "unit_manifest",
 ];
 
 /// The ledger a case gives as its shards, read as a project's would be.
@@ -175,6 +176,7 @@ pub fn run_case(wf: &Workflow, case: &Value) -> Value {
         "review_derived" => review_derived_case(wf, case),
         "guard_refusal" => guard_refusal_case(wf, case),
         "guard_series" => guard_series_case(wf, case),
+        "unit_manifest" => unit_manifest_case(wf, case),
         "review_request" => review_request_case(wf, case),
         "recovery_guidance" => {
             // The sentence a prose refusal ends with, and whether a Request
@@ -2082,4 +2084,220 @@ fn review_derived_case(wf: &Workflow, case: &Value) -> Value {
     })();
     let _ = std::fs::remove_dir_all(&root);
     answer.unwrap_or_else(|refusal| json!({ "error": refusal }))
+}
+
+/// What the host says of a failure is its own: both sides cut it out of a
+/// manifest's reason (`manifestReason` in the driver).
+const MANIFEST_HOST_MARKERS: [&str; 5] = [
+    "source-manifest.json (",
+    "is not valid JSON (",
+    "cannot be read (",
+    "cannot be resolved (",
+    "repository root (",
+];
+
+fn manifest_reason(root: &str, reason: &str) -> String {
+    let mut said = reason.replace(root, "{P}");
+    // A link that leaves the project resolves into the scratch folder that
+    // holds it, which is `/tmp` on one host and `/private/var/folders/…` on
+    // another: it is named `{T}`, as the root is named `{P}`.
+    if let Some(parent) = std::path::Path::new(root).parent().and_then(|p| p.to_str())
+        && parent.len() > 1
+    {
+        said = said.replace(parent, "{T}");
+    }
+    for marker in MANIFEST_HOST_MARKERS {
+        let Some(at) = said.find(marker) else {
+            continue;
+        };
+        let start = at + marker.len();
+        let end = said[start..]
+            .find("). Source claims")
+            .map(|end| start + end)
+            .or_else(|| said.rfind(')'))
+            .unwrap_or(said.len());
+        said = format!("{}<host>{}", &said[..start], &said[end.max(start)..]);
+        break;
+    }
+    said
+}
+
+/// The project of a `unit_manifest` case (`layManifestProject` in the
+/// driver): `files` (null a folder) and `links` from the project's root,
+/// `git` repositories made and committed in order, then `remove` and
+/// `later` for what changed after the commits.
+fn lay_manifest_project(root: &std::path::Path, case: &Value) -> Result<(), String> {
+    let write = |rel: &str, content: &Value| -> Result<(), String> {
+        let path = root.join(rel);
+        match content.as_str() {
+            None => std::fs::create_dir_all(&path).map_err(|error| error.to_string()),
+            Some(text) => {
+                if let Some(parent) = path.parent() {
+                    std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+                }
+                std::fs::write(&path, text).map_err(|error| error.to_string())
+            }
+        }
+    };
+    for (rel, content) in case["files"].as_object().into_iter().flatten() {
+        write(rel, content)?;
+    }
+    for link in case["links"].as_array().into_iter().flatten() {
+        let (Some(rel), Some(target)) = (link[0].as_str(), link[1].as_str()) else {
+            continue;
+        };
+        let path = root.join(rel);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+        }
+        let target = target.replace("{P}", &root.to_string_lossy());
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(target, &path).map_err(|error| error.to_string())?;
+        #[cfg(not(unix))]
+        return Err(format!("no links here: {target}"));
+    }
+    for step in case["git"].as_array().into_iter().flatten() {
+        let dir = root.join(step["dir"].as_str().unwrap_or_default());
+        let run = |args: &[&str]| -> Result<(), String> {
+            let status = std::process::Command::new("git")
+                .arg("-C")
+                .arg(&dir)
+                .args(args)
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .map_err(|error| error.to_string())?;
+            if status.success() {
+                Ok(())
+            } else {
+                Err(format!("git {} failed", args.join(" ")))
+            }
+        };
+        let excludes = root.join(".no-global-excludes");
+        run(&["init", "-q"])?;
+        run(&["config", "user.email", "oracle@example.invalid"])?;
+        run(&["config", "user.name", "oracle"])?;
+        run(&["config", "commit.gpgsign", "false"])?;
+        run(&["config", "core.excludesFile", &excludes.to_string_lossy()])?;
+        match step["add"].as_array() {
+            None => run(&["add", "-A"])?,
+            Some(paths) if paths.is_empty() => {}
+            Some(paths) => {
+                let mut args = vec!["add", "-f", "--"];
+                args.extend(paths.iter().filter_map(Value::as_str));
+                run(&args)?;
+            }
+        }
+        run(&["commit", "-q", "--allow-empty", "-m", "oracle"])?;
+        // A repository whose HEAD names a commit git can no longer list:
+        // its root tree's object removed.
+        if step["drop_tree"] == true {
+            let tree = std::process::Command::new("git")
+                .arg("-C")
+                .arg(&dir)
+                .args(["rev-parse", "HEAD^{tree}"])
+                .output()
+                .map_err(|error| error.to_string())?;
+            let tree = String::from_utf8_lossy(&tree.stdout).trim().to_owned();
+            if tree.len() > 2 {
+                let _ = std::fs::remove_file(
+                    dir.join(".git/objects").join(&tree[..2]).join(&tree[2..]),
+                );
+            }
+        }
+    }
+    for rel in case["remove"].as_array().into_iter().flatten() {
+        let path = root.join(rel.as_str().unwrap_or_default());
+        let _ = std::fs::remove_dir_all(&path).or_else(|_| std::fs::remove_file(&path));
+    }
+    for (rel, content) in case["later"].as_object().into_iter().flatten() {
+        write(rel, content)?;
+    }
+    Ok(())
+}
+
+/// A unit's source manifest read in a project of the case's own, as the
+/// piece of work it holds selects it: the claims, or why there are none.
+fn unit_manifest_case(wf: &Workflow, case: &Value) -> Value {
+    use focus_evidence::source::manifest::Unread;
+    use focus_evidence::source::raw;
+    use focus_workspace::records::{Invoker, Selection, Selector, resolve_selection};
+
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let scratch = std::env::temp_dir().join(format!(
+        "focus-oracle-manifest-{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    ));
+    let _ = std::fs::remove_dir_all(&scratch);
+    let _ = std::fs::create_dir_all(&scratch);
+    let root = std::fs::canonicalize(&scratch).unwrap_or_else(|_| scratch.clone());
+    let answer = (|| -> Result<Value, String> {
+        lay_manifest_project(&root, case)?;
+        let layout = focus_workspace::Layout::new(root.clone(), wf.layout.harness);
+        let selection = resolve_selection(&layout, &Selector::default(), &Invoker::default())
+            .unwrap_or_else(|_| Selection {
+                space: "default".to_owned(),
+                intent: None,
+                session_id: None,
+                binding: None,
+            });
+        let scratch = Workflow {
+            layout,
+            selection,
+            invoker: Invoker::default(),
+            install: wf.install.clone(),
+            said: std::cell::RefCell::default(),
+        };
+        let text = |key: &str| case[key].as_str().unwrap_or_default();
+        // The hash is over the manifest's bytes: one that holds the
+        // engine's name differs between the engines by construction.
+        let named = case["files"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .any(|(rel, content)| {
+                rel.ends_with("source-manifest.json")
+                    && content
+                        .as_str()
+                        .is_some_and(|text| focus_js::re::test("focus", "i", text))
+            });
+        let said = |value: Option<String>| match value {
+            Some(_) if named => Some("<named>".to_owned()),
+            other => other,
+        };
+        Ok(
+            match crate::unit_source::read_manifest(&scratch, text("stage"), text("unit")) {
+                Ok(manifest) => {
+                    let mut claims: Vec<String> = manifest.model.claims.iter().cloned().collect();
+                    claims.sort_by(|a, b| focus_js::order::cmp_utf16(a, b));
+                    let writes: Vec<Value> = manifest
+                        .writes
+                        .iter()
+                        .map(|write| match &write.repo {
+                            Some(repo) => json!({ "repo": repo, "path": write.path }),
+                            None => json!({ "path": write.path }),
+                        })
+                        .collect();
+                    json!({
+                        "ok": true,
+                        "writes": writes,
+                        "claims": claims,
+                        "prefixes": manifest.model.prefixes,
+                        "sha": said(Some(manifest.raw_bytes_sha256.clone())),
+                        "raw": said(raw::raw_form(&manifest.raw_bytes_sha256)),
+                    })
+                }
+                Err(Unread::Refused(refusal)) => json!({
+                    "ok": false,
+                    "reason": manifest_reason(&root.to_string_lossy(), &refusal.reason),
+                    "unrecorded": refusal.unrecorded_repo,
+                }),
+                Err(Unread::NotPorted(what)) => json!({ "unsupported": what }),
+                Err(Unread::Failed(error)) => json!({ "error": error.to_string() }),
+            },
+        )
+    })();
+    let _ = std::fs::remove_dir_all(&scratch);
+    answer.unwrap_or_else(|error| json!({ "error": error }))
 }

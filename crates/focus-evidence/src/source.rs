@@ -9,6 +9,7 @@
 
 pub mod git;
 pub mod listing;
+pub mod manifest;
 pub mod raw;
 pub mod snapshot;
 pub mod state;

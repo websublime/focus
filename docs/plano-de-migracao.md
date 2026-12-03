@@ -3815,7 +3815,8 @@ A fatia junta coisas de tamanhos muito diferentes: verbos de `state` que não t�
 | 5f. `skip --unit` | O passo de uma stage que não se aplica a uma unit: a unit é saltada sozinha e, quando nenhuma deve a stage, salta-se a stage | A recusa da flag pelo nome | Feita (abaixo) |
 | 5g. `jump reopen` e `execute --units` | Uma stage por unit reaberta só para as units nomeadas, com a linha que a rejeição da própria unit grava; e as units nomeadas levadas em frente, cada passo saltado para elas pelo salto de uma unit da ferramenta de estado | As duas recusas pelo nome de `jump` | Feita (abaixo) |
 | 5h. A fonte de uma unit, sem ler ficheiros | O caminho de uma claim como o manifesto o guarda, o que uma claim cobre, a parte de uma listagem que é da unit, a fingerprint que liga essa parte aos bytes do manifesto, e o texto de um snapshot dela lido de volta. Funções, sob o oráculo | Nada ainda: é o que o leitor do manifesto, os recibos de revisão de uma unit e os checkpoints leem | Feita (abaixo) |
-| 5i em diante | O leitor do manifesto de fonte de uma unit (`readUnitSourceManifest`: os repositórios do trabalho, as exclusões, o que o git ignora, para onde os links levam) e os snapshots da fonte de uma unit; `log review --unit` e as perguntas e respostas de uma unit, com os recibos por unit na admissão, no congelamento e no brief; `construction-checkpoints` (o que um checkpoint de unit prova e quem o aprovou) e, com ele, uma stage de Construction em `advance` e nos gates; `bolt` sem worktree (verificar, perguntar, aprovar e rejeitar um checkpoint) | O limite 1 de M3 | Por fazer, por esta ordem (cada uma lê a anterior); parte-se quando lá chegar |
+| 5i. O leitor do manifesto de fonte de uma unit | `readUnitSourceManifest`: o ficheiro lido estritamente, cada claim pesada contra o repositório onde está (os repositórios do trabalho, as exclusões do engine, o que o git ignora e o que `HEAD` segue, para onde os links levam). Função, sob o oráculo | Nada ainda: é o que os snapshots de uma unit, os recibos de revisão de uma unit e os checkpoints leem | Feita (abaixo) |
+| 5j em diante | Os snapshots da fonte de uma unit; `log review --unit` e as perguntas e respostas de uma unit, com os recibos por unit na admissão, no congelamento e no brief; `construction-checkpoints` (o que um checkpoint de unit prova e quem o aprovou) e, com ele, uma stage de Construction em `advance` e nos gates; `bolt` sem worktree (verificar, perguntar, aprovar e rejeitar um checkpoint) | O limite 1 de M3 | Por fazer, por esta ordem (cada uma lê a anterior); parte-se quando lá chegar |
 
 ### Fatia 5a: `lookup`, `acknowledge-compaction` e `practices-event`
 
@@ -4093,6 +4094,47 @@ Nada lê ficheiros aqui. O leitor do manifesto (que pergunta ao git o que está 
 | Oráculo, `unit_source` | 1 643 casos, todos iguais à primeira corrida (corpus: 88 884 casos, 96 kinds; os outros não mudaram, byte a byte). Listagens com parte reclamada e parte não, por claims exatas e por pastas (uma pasta que é prefixo de um nome vizinho, o prefixo vazio de um repositório); um hash de manifesto que não o é, de nove maneiras; chaves e entradas com que uma listagem não se escreve, reclamadas ou não; formas cruas lembradas do manifesto, de um ficheiro reclamado e de um por reclamar (78 casos em que a fingerprint crua fica lembrada, 13 em que a forma crua não se escreve e a fingerprint falha apesar de o texto se escrever); e o texto lido de volta com o cabeçalho ou uma linha estragados de dezasseis maneiras |
 | Mutação | 34 mutantes sobre o módulo, só contra o corpus (sem os testes do próprio módulo): 34 apanhados à primeira |
 | `cargo test` | 630 testes. Dois novos, de unidade: o caminho de uma claim, e a fingerprint que liga o manifesto ao que ele reclama. O teste do corpus ganhou os mínimos dos dois kinds |
+
+### Fatia 5i: o leitor do manifesto de fonte de uma unit
+
+**O que existe.** `focus-evidence::source::manifest::read` (`readUnitSourceManifest`), e `focus-lifecycle::unit_source::read_manifest`, que lhe dá o registo e os repositórios do trabalho selecionado. Lê `construction/<unit>/<stage>/source-manifest.json` estritamente e diz o que a unit reclama (as escritas como o manifesto as nomeia, as chaves exatas e as pastas, e o hash dos bytes com CRLF lido como LF, com a forma crua lembrada), ou porque não é um manifesto, nas palavras do original.
+
+| O que se pesa | Como |
+| --- | --- |
+| A forma | Um objeto com `stage`, `unit`, `version` 1 e `writes`, e nada mais; cada escrita um objeto com `path` e, opcional, `repo`; os campos a mais ditos pela ordem do JavaScript |
+| O repositório de cada escrita | O que nomeia, se o trabalho o regista (senão a recusa diz qual, em `unrecorded_repo`, porque o caminho é registá-lo); o único, num trabalho de um; obrigatório num de vários |
+| O que é do engine | O workspace, a pasta escondida, os dois ficheiros de settings na raiz de um projeto que leva o shell, e o diretório do engine de um registo onde quer que esteja: de ninguém |
+| O que o git diz | Corre o git, como o original: `rev-parse` e `ls-tree` para o que `HEAD` segue, `check-ignore` para as regras (os caminhos de um repositório perguntados juntos, e o que faltar um a um), e num índice próprio, nunca o do repositório, `add` e `ls-files` para o que um caminho é agora e que ficheiros ignorados uma pasta tem. Um ignorado só é fonte se o registry do projeto o disser, ou se `HEAD` já segue o ficheiro; uma pasta reclama-se com `/`, salvo um repositório embebido; uma pasta reclamada não pode ter fonte ignorada |
+| Os links | Uma claim não passa por uma pasta que é um link; um link que a claim é ou tem tem de levar, dentro do repositório, a algo que a claim podia ter nomeado (não de fora, não do engine, não ignorado, não uma pasta por um link de pasta), em quarenta saltos no máximo e sem ciclos |
+
+O que o git responde guarda-se só para esta leitura: uma leitura seguinte vê `HEAD` e as regras como estiverem.
+
+**Decisões.**
+
+| Decisão | Porquê |
+| --- | --- |
+| O núcleo recebe o registo e os repositórios, e pede os repositórios só quando o manifesto lá chega | `focus-evidence` não lê o registry do trabalho, que é do lifecycle. Pedi-los no mesmo ponto que o original mantém a ordem das recusas: um manifesto malformado diz-se como tal mesmo que a linha do registry não se leia |
+| O caso do oráculo é um projeto inteiro, com repositórios git criados e com commits no próprio caso | O que se pesa é o que o git diz de uma árvore. Os dois lados criam os mesmos repositórios com os mesmos comandos (sem o `excludesFile` global da máquina), e um caso pode mudar a árvore depois dos commits (`remove`, `later`) ou partir o `HEAD` (`drop_tree`) |
+| A resposta diz o projeto `{P}`, a pasta temporária que o contém `{T}`, e o que o sistema disse de uma falha `<host>` | O caminho do projeto e as mensagens de erro do sistema são do host, não do port. Um link que sai do projeto resolve para a pasta temporária, que é `/tmp` em Linux e `/private/var/folders/…` em macOS. O hash de um manifesto que diz o nome do engine é `<named>`, como no walk: difere entre os motores por construção. Os 12 casos que registam o repositório como `Api` ao lado da pasta `api` perguntam o que diz um sistema de ficheiros que distingue maiúsculas: onde ele não distingue (macOS), a pasta encontra-se pelos dois nomes, no original como em Focus, e o teste do corpus deixa-os de fora |
+
+**Desvios deliberados.** Nenhum comando lê ainda o manifesto, por isso não há verificação do diferencial que os alcance; as entradas em `DEVIATIONS` entram com o primeiro comando que o leia. Até lá estão nos testes do módulo e aqui:
+
+| Entrada | Original | Focus |
+| --- | --- | --- |
+| Um manifesto que é um link, com um link no caminho até ele, ou com um segundo nome | Segue o link e lê o ficheiro | Não o lê: `cannot read source-manifest.json (…)` com a razão, como qualquer ficheiro cujo caminho vem do workspace |
+| Uma worktree delegada (`.focus/worktree-meta.json` no projeto, ou num repositório membro a que um link leva) | Lê a metadata e pesa as exclusões da worktree | Recusa pelo nome, como o walk |
+| Três textos que `JSON.parse` lê (um número que nenhum double guarda, uma metade escapada de um par surrogate, mais de 127 níveis) | Lê-os | Não são JSON (`focus_js::json`) |
+
+**O que a mutação encontrou.** 100 mutantes sobre o módulo, julgados pelo corpus e pelos testes do módulo: 68 apanhados à primeira (um deles pelos testes, a worktree recusada; um reescrito por não compilar). 15 eram buracos, cada um fechado com um caso: os nomes de harness que o passo principal não exclui; um registo que não é de um space; o que `HEAD` segue e agora é outra coisa (uma pasta que é ficheiro, um ficheiro que é pasta, um ficheiro ignorado reclamado como pasta, uma pasta cujo único ignorado `HEAD` segue); um `HEAD` que o git não consegue listar; uma pasta com um repositório embebido reclamada sem `/`; um link dentro de um repositório embebido; o registry com um caminho sob um harness, um que sai e volta, um que leva fisicamente a uma pasta excluída e um partido; vários links recusados numa pasta (o primeiro pela ordem); e um alvo que, dentro do repositório como está escrito, fica fora quando a pasta se resolve. 16 não mudam resposta nenhuma, e estão ditos no topo do módulo.
+
+**Verificado.**
+
+| Verificação | Resultado |
+| --- | --- |
+| Oráculo, `unit_manifest` | 866 casos, todos iguais ao original: argumentos (stage, unit, sem registo, sem manifesto), a forma do manifesto de 35 maneiras, uma escrita de cada vez com e sem repositório git (67 escritas), escritas juntas, o que `HEAD` segue, repositórios embebidos, o registry do projeto, links (a claim, as que uma pasta tem, cadeias, ciclos, mais de 40 saltos, para fora, para o engine, para o que é ignorado, para um harness), trabalhos de vários repositórios, regras de ignore (negações, `.gitignore` aninhado, `info/exclude`), e 360 árvores sorteadas. 352 reclamam; 38 recusam um repositório que o trabalho não regista |
+| Corpus, tudo | 89 750 casos em 97 tipos; os outros 96 saem byte a byte como estavam |
+| Mutação | 100 mutantes: 68 à primeira, 15 buracos fechados, 16 equivalentes anotados, 1 pelos testes do módulo |
+| `cargo test` | 634 testes. Cinco novos no módulo (o que um manifesto reclama, o que é do engine, e os dois desvios); o teste do corpus de `focus-lifecycle` ganhou os mínimos do tipo, e deixa de fora em Windows os casos com links |
 
 ### O que M4 não levantou
 
