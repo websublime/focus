@@ -75,9 +75,9 @@ use super::raw;
 pub const REGISTRY: &str = ".focus-source-paths.json";
 /// The workspace's hidden directory, where a delegated worktree keeps its
 /// record.
-const HIDDEN_WORKSPACE_DIR: &str = ".focus";
+pub(crate) const HIDDEN_WORKSPACE_DIR: &str = ".focus";
 /// `LEGACY_SENSORS_DIR`.
-const SENSORS_DIR: &str = ".focus-sensors";
+pub(crate) const SENSORS_DIR: &str = ".focus-sensors";
 /// `SOURCE_FINGERPRINT_HARD_EXCLUDED_NAMES`: directories that are never
 /// source, wherever they are.
 const HARD_EXCLUDED_DIRS: [&str; 17] = [
@@ -309,7 +309,7 @@ fn said(path: &Path) -> String {
 
 /// `realpathSync`, spelled as a person reads it: Windows reports a
 /// verbatim path, Node's `realpath` does not.
-fn real_path(path: &Path) -> std::io::Result<String> {
+pub(crate) fn real_path(path: &Path) -> std::io::Result<String> {
     let real = fs::canonicalize(path)?;
     let text = real.to_string_lossy();
     Ok(match text.strip_prefix(r"\\?\UNC\") {
@@ -328,7 +328,7 @@ fn to_posix(native: &str) -> String {
 
 /// `pathIsWithinRoot`. (The empty answer, the root itself, passes the
 /// three tests after it too; upstream names it first.)
-fn within_root(root: &str, target: &str) -> bool {
+pub(crate) fn within_root(root: &str, target: &str) -> bool {
     let host = Flavour::host();
     let rel = jspath::relative(host, root, root, target);
     rel.is_empty()
@@ -417,7 +417,10 @@ fn resolve_symlink_target(root_real: &str, link_path: &str) -> Option<Resolution
 /// `registeredPhysicalSourcePath`: where a registered path physically is,
 /// following each link on the way. `None` when a link on it loops or the
 /// path cannot be read; a `path` of `None` when a link on it dangles.
-fn registered_physical_path(root_real: &str, logical: &str) -> Option<(bool, Option<String>)> {
+pub(crate) fn registered_physical_path(
+    root_real: &str,
+    logical: &str,
+) -> Option<(bool, Option<String>)> {
     let host = Flavour::host();
     let parts: Vec<&str> = logical.split('/').collect();
     let mut current = root_real.to_owned();
@@ -479,7 +482,11 @@ pub(crate) fn hard_excluded_file(name: &str) -> bool {
 
 /// `sourcePathPhysicallyExcluded`, and the same test over a registered
 /// path as written.
-fn physically_excluded(path: &str, carries_shell: bool, shell_dirs: &HashSet<String>) -> bool {
+pub(crate) fn physically_excluded(
+    path: &str,
+    carries_shell: bool,
+    shell_dirs: &HashSet<String>,
+) -> bool {
     let parts: Vec<&str> = path.split('/').collect();
     (carries_shell
         && (parts[0] == WORKSPACE_DIR
@@ -491,7 +498,7 @@ fn physically_excluded(path: &str, carries_shell: bool, shell_dirs: &HashSet<Str
 }
 
 /// `isSourceHarnessShellDir`: a dot-directory that announces a harness.
-fn is_harness_shell_dir(root: &str, name: &str) -> bool {
+pub(crate) fn is_harness_shell_dir(root: &str, name: &str) -> bool {
     if !re::test(r"^\.[a-z0-9][a-z0-9._-]*$", "i", name) {
         return false;
     }
@@ -522,7 +529,7 @@ fn is_harness_shell_dir(root: &str, name: &str) -> bool {
 }
 
 /// `sourceHarnessShellDirs`: the harness trees at the root of a project.
-fn harness_shell_dirs(root: &str, budgets: &Budgets) -> Result<HashSet<String>, Stop> {
+pub(crate) fn harness_shell_dirs(root: &str, budgets: &Budgets) -> Result<HashSet<String>, Stop> {
     let mut dirs = HashSet::new();
     let listed = |error: std::io::Error| {
         failed(
@@ -565,9 +572,9 @@ fn harness_shell_dirs(root: &str, budgets: &Budgets) -> Result<HashSet<String>, 
 }
 
 /// The project's registry (`SourceFingerprintRegistry`).
-struct Registry {
+pub(crate) struct Registry {
     /// Paths bound whatever their name or encoding, in the file's order.
-    paths: Vec<String>,
+    pub(crate) paths: Vec<String>,
     /// Paths outside the boundary with everything under them.
     excludes: Vec<String>,
 }
@@ -592,7 +599,7 @@ fn normalized_registry_path(raw: &str) -> Option<String> {
 }
 
 /// `sourceFingerprintRegistry`.
-fn read_registry(
+pub(crate) fn read_registry(
     root: &str,
     name: &str,
     carries_shell: bool,

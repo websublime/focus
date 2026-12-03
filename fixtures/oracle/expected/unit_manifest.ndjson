@@ -1,0 +1,866 @@
+{"id":"unit_manifest-00000","out":{"ok":false,"reason":"invalid stage slug \"Code-generation\"","unrecorded":null}}
+{"id":"unit_manifest-00001","out":{"ok":false,"reason":"invalid stage slug \"\"","unrecorded":null}}
+{"id":"unit_manifest-00002","out":{"ok":false,"reason":"invalid stage slug \"1-x\"","unrecorded":null}}
+{"id":"unit_manifest-00003","out":{"ok":false,"reason":"invalid stage slug \"code_generation\"","unrecorded":null}}
+{"id":"unit_manifest-00004","out":{"ok":true,"writes":[{"path":"src/a.ts"}],"claims":["\u0000src/a.ts"],"prefixes":[],"sha":"59dd6436efb06dff2a13fe67c7021629f429c24d4d595a93367dc9cb8880d453","raw":null}}
+{"id":"unit_manifest-00005","out":{"ok":true,"writes":[{"path":"src/a.ts"}],"claims":["\u0000src/a.ts"],"prefixes":[],"sha":"a2ca99d2d7b77ab9dfc9af8c1d535471eb0098e01287cb67aee7cb955bab9f58","raw":null}}
+{"id":"unit_manifest-00006","out":{"ok":false,"reason":"Unit name is empty","unrecorded":null}}
+{"id":"unit_manifest-00007","out":{"ok":false,"reason":"Invalid Unit name \"-a\" - must match /^[A-Za-z0-9][A-Za-z0-9._-]*$/ (ASCII letter/digit, then ASCII letters/digits/dot/underscore/hyphen)","unrecorded":null}}
+{"id":"unit_manifest-00008","out":{"ok":false,"reason":"Invalid Unit name \"a/b\" - must match /^[A-Za-z0-9][A-Za-z0-9._-]*$/ (ASCII letter/digit, then ASCII letters/digits/dot/underscore/hyphen)","unrecorded":null}}
+{"id":"unit_manifest-00009","out":{"ok":false,"reason":"Invalid Unit name \"a b\" - must match /^[A-Za-z0-9][A-Za-z0-9._-]*$/ (ASCII letter/digit, then ASCII letters/digits/dot/underscore/hyphen)","unrecorded":null}}
+{"id":"unit_manifest-00010","out":{"ok":false,"reason":"Unit name \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu...\" is 80 chars; max is 64","unrecorded":null}}
+{"id":"unit_manifest-00011","out":{"ok":false,"reason":"Invalid Unit name \"ü\" - must match /^[A-Za-z0-9][A-Za-z0-9._-]*$/ (ASCII letter/digit, then ASCII letters/digits/dot/underscore/hyphen)","unrecorded":null}}
+{"id":"unit_manifest-00012","out":{"ok":true,"writes":[{"path":"src/a.ts"}],"claims":["\u0000src/a.ts"],"prefixes":[],"sha":"7cd190348611b00e9b607d75ff871dd542431d028a7b98afb6c8991fd9f077c8","raw":null}}
+{"id":"unit_manifest-00013","out":{"ok":false,"reason":"Invalid Unit name \".a\" - must match /^[A-Za-z0-9][A-Za-z0-9._-]*$/ (ASCII letter/digit, then ASCII letters/digits/dot/underscore/hyphen)","unrecorded":null}}
+{"id":"unit_manifest-00014","out":{"ok":false,"reason":"no active intent record resolves","unrecorded":null}}
+{"id":"unit_manifest-00015","out":{"ok":false,"reason":"no active intent record resolves","unrecorded":null}}
+{"id":"unit_manifest-00016","out":{"ok":false,"reason":"cannot read source-manifest.json (<host>)","unrecorded":null}}
+{"id":"unit_manifest-00017","out":{"ok":false,"reason":"cannot read source-manifest.json (<host>)","unrecorded":null}}
+{"id":"unit_manifest-00018","out":{"ok":false,"reason":"cannot read source-manifest.json (<host>)","unrecorded":null}}
+{"id":"unit_manifest-00019","out":{"ok":false,"reason":"cannot read source-manifest.json (<host>)","unrecorded":null}}
+{"id":"unit_manifest-00020","out":{"ok":false,"reason":"source-manifest.json is not valid JSON (<host>)","unrecorded":null}}
+{"id":"unit_manifest-00021","out":{"ok":false,"reason":"source-manifest.json is not valid JSON (<host>)","unrecorded":null}}
+{"id":"unit_manifest-00022","out":{"ok":false,"reason":"source-manifest.json is not valid JSON (<host>)","unrecorded":null}}
+{"id":"unit_manifest-00023","out":{"ok":false,"reason":"source-manifest.json must contain a JSON object","unrecorded":null}}
+{"id":"unit_manifest-00024","out":{"ok":false,"reason":"source-manifest.json must contain a JSON object","unrecorded":null}}
+{"id":"unit_manifest-00025","out":{"ok":false,"reason":"source-manifest.json must contain a JSON object","unrecorded":null}}
+{"id":"unit_manifest-00026","out":{"ok":false,"reason":"source-manifest.json must contain a JSON object","unrecorded":null}}
+{"id":"unit_manifest-00027","out":{"ok":false,"reason":"source-manifest.json must contain a JSON object","unrecorded":null}}
+{"id":"unit_manifest-00028","out":{"ok":false,"reason":"source-manifest.json must contain a JSON object","unrecorded":null}}
+{"id":"unit_manifest-00029","out":{"ok":false,"reason":"source-manifest.json is not valid JSON (<host>)","unrecorded":null}}
+{"id":"unit_manifest-00030","out":{"ok":false,"reason":"source-manifest.json is not valid JSON (<host>)","unrecorded":null}}
+{"id":"unit_manifest-00031","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"9816f85bc17f4c2feb4d405626b55e2a72622e11d321e5a06824a4510e31b4b5","raw":null}}
+{"id":"unit_manifest-00032","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"8bc38bf583e6827e9394a6147e14ddd2b2a47294c88798fcf47c810f57b408c7","raw":"8b06e470ec365a9237c297d13503ecbf8beab27df11688ebbfd4e2153ed64971"}}
+{"id":"unit_manifest-00033","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"cbfb05613374c9cda05a5fb30494e0ae068bf8fd94cbdc0c72d19fc17b3f4b5f","raw":null}}
+{"id":"unit_manifest-00034","out":{"ok":false,"reason":"source-manifest.json has unknown field(s): extra","unrecorded":null}}
+{"id":"unit_manifest-00035","out":{"ok":false,"reason":"source-manifest.json has unknown field(s): Alpha, _, beta, zeta","unrecorded":null}}
+{"id":"unit_manifest-00036","out":{"ok":false,"reason":"stage must equal \"code-generation\"","unrecorded":null}}
+{"id":"unit_manifest-00037","out":{"ok":false,"reason":"unit must equal \"unit-a\"","unrecorded":null}}
+{"id":"unit_manifest-00038","out":{"ok":false,"reason":"stage must equal \"code-generation\"","unrecorded":null}}
+{"id":"unit_manifest-00039","out":{"ok":false,"reason":"unit must equal \"unit-a\"","unrecorded":null}}
+{"id":"unit_manifest-00040","out":{"ok":false,"reason":"version must equal 1","unrecorded":null}}
+{"id":"unit_manifest-00041","out":{"ok":false,"reason":"version must equal 1","unrecorded":null}}
+{"id":"unit_manifest-00042","out":{"ok":false,"reason":"version must equal 1","unrecorded":null}}
+{"id":"unit_manifest-00043","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"5cba3028d759f19b1409769aca2c6355eaf53a19be141f84a02ee2442b90011a","raw":null}}
+{"id":"unit_manifest-00044","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"6ef4dd303b16e3747787d03f5769eda96f84cd1792c3173420b791e16aa16147","raw":null}}
+{"id":"unit_manifest-00045","out":{"ok":false,"reason":"writes must be an array","unrecorded":null}}
+{"id":"unit_manifest-00046","out":{"ok":false,"reason":"writes must be an array","unrecorded":null}}
+{"id":"unit_manifest-00047","out":{"ok":false,"reason":"writes must be an array","unrecorded":null}}
+{"id":"unit_manifest-00048","out":{"ok":false,"reason":"writes must be an array","unrecorded":null}}
+{"id":"unit_manifest-00049","out":{"ok":true,"writes":[{"path":"src/a.ts"}],"claims":["\u0000src/a.ts"],"prefixes":[],"sha":"98ae9d833c6306cdeeab1dfc91792dd04fcb0259bd8521e7947a402ae31e2d5b","raw":null}}
+{"id":"unit_manifest-00050","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"58a61c45070408079ef970ee233a0b174b2f0af65af1c855683f5ebfd13d22e8","raw":null}}
+{"id":"unit_manifest-00051","out":{"ok":false,"reason":"source-manifest.json has unknown field(s): __proto__","unrecorded":null}}
+{"id":"unit_manifest-00052","out":{"ok":false,"reason":"source-manifest.json has unknown field(s): 10, 2, b","unrecorded":null}}
+{"id":"unit_manifest-00053","out":{"ok":false,"reason":"writes[0] must be an object","unrecorded":null}}
+{"id":"unit_manifest-00054","out":{"ok":false,"reason":"writes[0] must be an object","unrecorded":null}}
+{"id":"unit_manifest-00055","out":{"ok":false,"reason":"writes[0] must be an object","unrecorded":null}}
+{"id":"unit_manifest-00056","out":{"ok":false,"reason":"writes[0] must be an object","unrecorded":null}}
+{"id":"unit_manifest-00057","out":{"ok":false,"reason":"writes[0] must be an object","unrecorded":null}}
+{"id":"unit_manifest-00058","out":{"ok":false,"reason":"writes[0] must be an object","unrecorded":null}}
+{"id":"unit_manifest-00059","out":{"ok":false,"reason":"writes[0] must be an object","unrecorded":null}}
+{"id":"unit_manifest-00060","out":{"ok":false,"reason":"writes[0] must be an object","unrecorded":null}}
+{"id":"unit_manifest-00061","out":{"ok":false,"reason":"writes[0].path must be a string","unrecorded":null}}
+{"id":"unit_manifest-00062","out":{"ok":false,"reason":"writes[0].path must be a string","unrecorded":null}}
+{"id":"unit_manifest-00063","out":{"ok":false,"reason":"writes[0].path must be a string","unrecorded":null}}
+{"id":"unit_manifest-00064","out":{"ok":false,"reason":"writes[0].path must be a string","unrecorded":null}}
+{"id":"unit_manifest-00065","out":{"ok":false,"reason":"writes[0].path must be a string","unrecorded":null}}
+{"id":"unit_manifest-00066","out":{"ok":false,"reason":"writes[0].path must be a string","unrecorded":null}}
+{"id":"unit_manifest-00067","out":{"ok":false,"reason":"writes[0].path must be a string","unrecorded":null}}
+{"id":"unit_manifest-00068","out":{"ok":false,"reason":"writes[0].path must be a string","unrecorded":null}}
+{"id":"unit_manifest-00069","out":{"ok":false,"reason":"writes[0].repo must be a string when present","unrecorded":null}}
+{"id":"unit_manifest-00070","out":{"ok":false,"reason":"writes[0].repo must be a string when present","unrecorded":null}}
+{"id":"unit_manifest-00071","out":{"ok":false,"reason":"writes[0].repo must be a string when present","unrecorded":null}}
+{"id":"unit_manifest-00072","out":{"ok":false,"reason":"writes[0].repo must be a string when present","unrecorded":null}}
+{"id":"unit_manifest-00073","out":{"ok":false,"reason":"writes[0] has unknown field(s): extra","unrecorded":null}}
+{"id":"unit_manifest-00074","out":{"ok":false,"reason":"writes[0] has unknown field(s): extra","unrecorded":null}}
+{"id":"unit_manifest-00075","out":{"ok":false,"reason":"writes[0] has unknown field(s): a, z","unrecorded":null}}
+{"id":"unit_manifest-00076","out":{"ok":false,"reason":"writes[0] has unknown field(s): a, z","unrecorded":null}}
+{"id":"unit_manifest-00077","out":{"ok":false,"reason":"writes[0].repo is not a valid recorded-repo name","unrecorded":null}}
+{"id":"unit_manifest-00078","out":{"ok":false,"reason":"writes[0].repo is not a valid recorded-repo name","unrecorded":null}}
+{"id":"unit_manifest-00079","out":{"ok":false,"reason":"writes[0].repo is not a valid recorded-repo name","unrecorded":null}}
+{"id":"unit_manifest-00080","out":{"ok":false,"reason":"writes[0].repo is not a valid recorded-repo name","unrecorded":null}}
+{"id":"unit_manifest-00081","out":{"ok":false,"reason":"writes[0].repo is not a valid recorded-repo name","unrecorded":null}}
+{"id":"unit_manifest-00082","out":{"ok":false,"reason":"writes[0].repo is not a valid recorded-repo name","unrecorded":null}}
+{"id":"unit_manifest-00083","out":{"ok":false,"reason":"writes[0].repo \"api\" is not recorded for this intent","unrecorded":"api"}}
+{"id":"unit_manifest-00084","out":{"ok":false,"reason":"writes[0].repo \"api\" is not recorded for this intent","unrecorded":"api"}}
+{"id":"unit_manifest-00085","out":{"ok":false,"reason":"writes[0].path: writes[].path must be non-empty","unrecorded":null}}
+{"id":"unit_manifest-00086","out":{"ok":false,"reason":"writes[0].path: writes[].path must be non-empty","unrecorded":null}}
+{"id":"unit_manifest-00087","out":{"ok":false,"reason":"writes[0].path: writes[].path must be relative, not absolute","unrecorded":null}}
+{"id":"unit_manifest-00088","out":{"ok":false,"reason":"writes[0].path: writes[].path must be relative, not absolute","unrecorded":null}}
+{"id":"unit_manifest-00089","out":{"ok":false,"reason":"writes[0].path: writes[].path must be relative, not absolute","unrecorded":null}}
+{"id":"unit_manifest-00090","out":{"ok":false,"reason":"writes[0].path: writes[].path must be relative, not absolute","unrecorded":null}}
+{"id":"unit_manifest-00091","out":{"ok":false,"reason":"writes[0].path: writes[].path must use POSIX '/' separators, not backslashes","unrecorded":null}}
+{"id":"unit_manifest-00092","out":{"ok":false,"reason":"writes[0].path: writes[].path must use POSIX '/' separators, not backslashes","unrecorded":null}}
+{"id":"unit_manifest-00093","out":{"ok":false,"reason":"writes[0].path: writes[].path cannot contain a NUL byte","unrecorded":null}}
+{"id":"unit_manifest-00094","out":{"ok":false,"reason":"writes[0].path: writes[].path cannot contain a NUL byte","unrecorded":null}}
+{"id":"unit_manifest-00095","out":{"ok":false,"reason":"writes[0].path: writes[].path names one file or folder literally (a trailing / claims a folder); * and ? are not accepted","unrecorded":null}}
+{"id":"unit_manifest-00096","out":{"ok":false,"reason":"writes[0].path: writes[].path names one file or folder literally (a trailing / claims a folder); * and ? are not accepted","unrecorded":null}}
+{"id":"unit_manifest-00097","out":{"ok":false,"reason":"writes[0].path: writes[].path names one file or folder literally (a trailing / claims a folder); * and ? are not accepted","unrecorded":null}}
+{"id":"unit_manifest-00098","out":{"ok":false,"reason":"writes[0].path: writes[].path names one file or folder literally (a trailing / claims a folder); * and ? are not accepted","unrecorded":null}}
+{"id":"unit_manifest-00099","out":{"ok":false,"reason":"writes[0].path: writes[].path cannot contain '..' segments","unrecorded":null}}
+{"id":"unit_manifest-00100","out":{"ok":false,"reason":"writes[0].path: writes[].path cannot contain '..' segments","unrecorded":null}}
+{"id":"unit_manifest-00101","out":{"ok":false,"reason":"writes[0].path: writes[].path cannot contain '..' segments","unrecorded":null}}
+{"id":"unit_manifest-00102","out":{"ok":false,"reason":"writes[0].path: writes[].path cannot contain '..' segments","unrecorded":null}}
+{"id":"unit_manifest-00103","out":{"ok":false,"reason":"writes[0].path: writes[].path must name a path below the repository root","unrecorded":null}}
+{"id":"unit_manifest-00104","out":{"ok":false,"reason":"writes[0].path: writes[].path must name a path below the repository root","unrecorded":null}}
+{"id":"unit_manifest-00105","out":{"ok":false,"reason":"writes[0].path: writes[].path must name a path below the repository root","unrecorded":null}}
+{"id":"unit_manifest-00106","out":{"ok":false,"reason":"writes[0].path: writes[].path must name a path below the repository root","unrecorded":null}}
+{"id":"unit_manifest-00107","out":{"ok":false,"reason":"writes[0].path: writes[].path must be relative, not absolute","unrecorded":null}}
+{"id":"unit_manifest-00108","out":{"ok":false,"reason":"writes[0].path: writes[].path must be relative, not absolute","unrecorded":null}}
+{"id":"unit_manifest-00109","out":{"ok":true,"writes":[{"path":"src/a.ts"}],"claims":["\u0000src/a.ts"],"prefixes":[],"sha":"15dfffcfece03a66b43d07383fa0a33fb46d3e73a56f9d079eadea9d4ddad860","raw":null}}
+{"id":"unit_manifest-00110","out":{"ok":true,"writes":[{"path":"src/a.ts"}],"claims":["\u0000src/a.ts"],"prefixes":[],"sha":"15dfffcfece03a66b43d07383fa0a33fb46d3e73a56f9d079eadea9d4ddad860","raw":null}}
+{"id":"unit_manifest-00111","out":{"ok":true,"writes":[{"path":"src/a.ts"}],"claims":["\u0000src/a.ts"],"prefixes":[],"sha":"078ac610fba06d9c906b1da1e82e5a93f6ed906ecc47390b1eece10ae0671ba6","raw":null}}
+{"id":"unit_manifest-00112","out":{"ok":true,"writes":[{"path":"src/a.ts"}],"claims":["\u0000src/a.ts"],"prefixes":[],"sha":"078ac610fba06d9c906b1da1e82e5a93f6ed906ecc47390b1eece10ae0671ba6","raw":null}}
+{"id":"unit_manifest-00113","out":{"ok":true,"writes":[{"path":"src/lib/"}],"claims":[],"prefixes":["\u0000src/lib/"],"sha":"998964b76742a383a1cc4da23485f1c89bf839b5e4448d4c54f9507c597b431e","raw":null}}
+{"id":"unit_manifest-00114","out":{"ok":true,"writes":[{"path":"src/lib/"}],"claims":[],"prefixes":["\u0000src/lib/"],"sha":"998964b76742a383a1cc4da23485f1c89bf839b5e4448d4c54f9507c597b431e","raw":null}}
+{"id":"unit_manifest-00115","out":{"ok":false,"reason":"writes[0].path: \"src/lib\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00116","out":{"ok":true,"writes":[{"path":"src/lib"}],"claims":["\u0000src/lib"],"prefixes":[],"sha":"c856789f72031ea98f2903a8c1e52d1c7f8f0a567c392cf79129968974d7cc82","raw":null}}
+{"id":"unit_manifest-00117","out":{"ok":true,"writes":[{"path":"src/lib/"}],"claims":[],"prefixes":["\u0000src/lib/"],"sha":"0356980312d544079e837a58702ebc7ef00ad1358cea918631dc4522cb6c99ae","raw":null}}
+{"id":"unit_manifest-00118","out":{"ok":true,"writes":[{"path":"src/lib/"}],"claims":[],"prefixes":["\u0000src/lib/"],"sha":"0356980312d544079e837a58702ebc7ef00ad1358cea918631dc4522cb6c99ae","raw":null}}
+{"id":"unit_manifest-00119","out":{"ok":true,"writes":[{"path":"src/nope.ts"}],"claims":["\u0000src/nope.ts"],"prefixes":[],"sha":"2886c07df33b21c8cd95972400a47de1c6655bdf3c193e36060a0acb458145a7","raw":null}}
+{"id":"unit_manifest-00120","out":{"ok":true,"writes":[{"path":"src/nope.ts"}],"claims":["\u0000src/nope.ts"],"prefixes":[],"sha":"2886c07df33b21c8cd95972400a47de1c6655bdf3c193e36060a0acb458145a7","raw":null}}
+{"id":"unit_manifest-00121","out":{"ok":true,"writes":[{"path":"src/nope/"}],"claims":[],"prefixes":["\u0000src/nope/"],"sha":"5d6c82481246a5423350632566c9fa02ae119ddd27104f9c94a2101588abac22","raw":null}}
+{"id":"unit_manifest-00122","out":{"ok":true,"writes":[{"path":"src/nope/"}],"claims":[],"prefixes":["\u0000src/nope/"],"sha":"5d6c82481246a5423350632566c9fa02ae119ddd27104f9c94a2101588abac22","raw":null}}
+{"id":"unit_manifest-00123","out":{"ok":true,"writes":[{"path":"src/app/[id]/page.tsx"}],"claims":["\u0000src/app/[id]/page.tsx"],"prefixes":[],"sha":"4678966c09a7f22afa8044ab465b3f99231a55b29c1f719e14ede87ed814834f","raw":null}}
+{"id":"unit_manifest-00124","out":{"ok":true,"writes":[{"path":"src/app/[id]/page.tsx"}],"claims":["\u0000src/app/[id]/page.tsx"],"prefixes":[],"sha":"4678966c09a7f22afa8044ab465b3f99231a55b29c1f719e14ede87ed814834f","raw":null}}
+{"id":"unit_manifest-00125","out":{"ok":true,"writes":[{"path":"src/app/[id]/"}],"claims":[],"prefixes":["\u0000src/app/[id]/"],"sha":"5c3760fbabeb9519cf9c157d058922dd03df3dd98f624ce91eebe02dc5381c1c","raw":null}}
+{"id":"unit_manifest-00126","out":{"ok":true,"writes":[{"path":"src/app/[id]/"}],"claims":[],"prefixes":["\u0000src/app/[id]/"],"sha":"5c3760fbabeb9519cf9c157d058922dd03df3dd98f624ce91eebe02dc5381c1c","raw":null}}
+{"id":"unit_manifest-00127","out":{"ok":true,"writes":[{"path":"src/app/{x}.ts"}],"claims":["\u0000src/app/{x}.ts"],"prefixes":[],"sha":"08b5a7ce617d78c19099e2e2ecfaaa25eb027f99a248299ed2b38bd4534b1ec4","raw":null}}
+{"id":"unit_manifest-00128","out":{"ok":true,"writes":[{"path":"src/app/{x}.ts"}],"claims":["\u0000src/app/{x}.ts"],"prefixes":[],"sha":"08b5a7ce617d78c19099e2e2ecfaaa25eb027f99a248299ed2b38bd4534b1ec4","raw":null}}
+{"id":"unit_manifest-00129","out":{"ok":false,"reason":"writes[0].path: \"gen/out.js\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00130","out":{"ok":true,"writes":[{"path":"gen/out.js"}],"claims":["\u0000gen/out.js"],"prefixes":[],"sha":"d01fa4fd1099504a90b78791f78f7585bc84d784136e7c8708af3c0b4a55e20e","raw":null}}
+{"id":"unit_manifest-00131","out":{"ok":false,"reason":"writes[0].path: \"gen/\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00132","out":{"ok":true,"writes":[{"path":"gen/"}],"claims":[],"prefixes":["\u0000gen/"],"sha":"6f9847da1a9752eb7502e2e00d802f85f69d74eefd7644017dfa3a0d44b745f7","raw":null}}
+{"id":"unit_manifest-00133","out":{"ok":false,"reason":"writes[0].path: \"gen\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00134","out":{"ok":true,"writes":[{"path":"gen"}],"claims":["\u0000gen"],"prefixes":[],"sha":"99c1fddee00d3e1a00d8627332b17b845c992f11df86dfd3450984dc02b67c06","raw":null}}
+{"id":"unit_manifest-00135","out":{"ok":false,"reason":"writes[0].path: \"logs/x.log\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00136","out":{"ok":true,"writes":[{"path":"logs/x.log"}],"claims":["\u0000logs/x.log"],"prefixes":[],"sha":"bcc8862022aa335c198da03cef8c87674940af59a6526b2f43be504b878e1f35","raw":null}}
+{"id":"unit_manifest-00137","out":{"ok":false,"reason":"writes[0].path: \"logs/\" contains ignored application source \"logs/x.log\"","unrecorded":null}}
+{"id":"unit_manifest-00138","out":{"ok":true,"writes":[{"path":"logs/"}],"claims":[],"prefixes":["\u0000logs/"],"sha":"97b7d8559cb395daa872f012bcd4de488b29d158eeb5be9c3e5e6435b04dbe09","raw":null}}
+{"id":"unit_manifest-00139","out":{"ok":true,"writes":[{"path":"keep.log"}],"claims":["\u0000keep.log"],"prefixes":[],"sha":"3c7fdf963a465700275dee59312b8ea7063571557afd4818d0b676fec3f0a371","raw":null}}
+{"id":"unit_manifest-00140","out":{"ok":true,"writes":[{"path":"keep.log"}],"claims":["\u0000keep.log"],"prefixes":[],"sha":"3c7fdf963a465700275dee59312b8ea7063571557afd4818d0b676fec3f0a371","raw":null}}
+{"id":"unit_manifest-00141","out":{"ok":false,"reason":"writes[0].path: \"src/secret.ts\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00142","out":{"ok":true,"writes":[{"path":"src/secret.ts"}],"claims":["\u0000src/secret.ts"],"prefixes":[],"sha":"0548d9b585947ef0d17f3eda857750002c16636c22aae6380d18c9b4207e459f","raw":null}}
+{"id":"unit_manifest-00143","out":{"ok":false,"reason":"writes[0].path: \"src/\" contains ignored application source \"src/secret.ts\"","unrecorded":null}}
+{"id":"unit_manifest-00144","out":{"ok":true,"writes":[{"path":"src/"}],"claims":[],"prefixes":["\u0000src/"],"sha":"3393284b74b45438a1713e7f06729aeb396fca9b7d409e6fdf8682ebeea6a43c","raw":null}}
+{"id":"unit_manifest-00145","out":{"ok":true,"writes":[{"path":".gitignore"}],"claims":["\u0000.gitignore"],"prefixes":[],"sha":"d85c9e6d152a3e48b77c74e9894d12f343ebd3b592d279ff260f4cb15897911a","raw":null}}
+{"id":"unit_manifest-00146","out":{"ok":true,"writes":[{"path":".gitignore"}],"claims":["\u0000.gitignore"],"prefixes":[],"sha":"d85c9e6d152a3e48b77c74e9894d12f343ebd3b592d279ff260f4cb15897911a","raw":null}}
+{"id":"unit_manifest-00147","out":{"ok":true,"writes":[{"path":"docs/"}],"claims":[],"prefixes":["\u0000docs/"],"sha":"7fd02d5bd270b7966380d9d2932ac7b420289c3d02b8aa22dc3f654c717354c6","raw":null}}
+{"id":"unit_manifest-00148","out":{"ok":true,"writes":[{"path":"docs/"}],"claims":[],"prefixes":["\u0000docs/"],"sha":"7fd02d5bd270b7966380d9d2932ac7b420289c3d02b8aa22dc3f654c717354c6","raw":null}}
+{"id":"unit_manifest-00149","out":{"ok":true,"writes":[{"path":"docs/readme.md"}],"claims":["\u0000docs/readme.md"],"prefixes":[],"sha":"10374667d49a31ac76abbaeeba929617c9f7dcde9bf2e3d8c879806c7b45ba61","raw":null}}
+{"id":"unit_manifest-00150","out":{"ok":true,"writes":[{"path":"docs/readme.md"}],"claims":["\u0000docs/readme.md"],"prefixes":[],"sha":"10374667d49a31ac76abbaeeba929617c9f7dcde9bf2e3d8c879806c7b45ba61","raw":null}}
+{"id":"unit_manifest-00151","out":{"ok":true,"writes":[{"path":"new/file.ts"}],"claims":["\u0000new/file.ts"],"prefixes":[],"sha":"61e3bf98591d01fd3e545743dac4d9562333212a48bf7368a8f907d67b4431b9","raw":null}}
+{"id":"unit_manifest-00152","out":{"ok":true,"writes":[{"path":"new/file.ts"}],"claims":["\u0000new/file.ts"],"prefixes":[],"sha":"61e3bf98591d01fd3e545743dac4d9562333212a48bf7368a8f907d67b4431b9","raw":null}}
+{"id":"unit_manifest-00153","out":{"ok":false,"reason":"writes[0].path is inside the framework record/shell exclusions","unrecorded":null}}
+{"id":"unit_manifest-00154","out":{"ok":false,"reason":"writes[0].path is inside the framework record/shell exclusions","unrecorded":null}}
+{"id":"unit_manifest-00155","out":{"ok":false,"reason":"writes[0].path is inside the framework record/shell exclusions","unrecorded":null}}
+{"id":"unit_manifest-00156","out":{"ok":false,"reason":"writes[0].path is inside the framework record/shell exclusions","unrecorded":null}}
+{"id":"unit_manifest-00157","out":{"ok":false,"reason":"writes[0].path: \"focus\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00158","out":{"ok":true,"writes":[{"path":"focus"}],"claims":["\u0000focus"],"prefixes":[],"sha":"<named>","raw":null}}
+{"id":"unit_manifest-00159","out":{"ok":false,"reason":"writes[0].path is inside the framework record/shell exclusions","unrecorded":null}}
+{"id":"unit_manifest-00160","out":{"ok":false,"reason":"writes[0].path is inside the framework record/shell exclusions","unrecorded":null}}
+{"id":"unit_manifest-00161","out":{"ok":false,"reason":"writes[0].path is inside the framework record/shell exclusions","unrecorded":null}}
+{"id":"unit_manifest-00162","out":{"ok":false,"reason":"writes[0].path is inside the framework record/shell exclusions","unrecorded":null}}
+{"id":"unit_manifest-00163","out":{"ok":false,"reason":"writes[0].path is inside the framework record/shell exclusions","unrecorded":null}}
+{"id":"unit_manifest-00164","out":{"ok":false,"reason":"writes[0].path is inside the framework record/shell exclusions","unrecorded":null}}
+{"id":"unit_manifest-00165","out":{"ok":false,"reason":"writes[0].path is inside the framework record/shell exclusions","unrecorded":null}}
+{"id":"unit_manifest-00166","out":{"ok":false,"reason":"writes[0].path is inside the framework record/shell exclusions","unrecorded":null}}
+{"id":"unit_manifest-00167","out":{"ok":false,"reason":"writes[0].path is inside the framework record/shell exclusions","unrecorded":null}}
+{"id":"unit_manifest-00168","out":{"ok":false,"reason":"writes[0].path is inside the framework record/shell exclusions","unrecorded":null}}
+{"id":"unit_manifest-00169","out":{"ok":true,"writes":[{"path":"src/focus/x.ts"}],"claims":["\u0000src/focus/x.ts"],"prefixes":[],"sha":"<named>","raw":null}}
+{"id":"unit_manifest-00170","out":{"ok":true,"writes":[{"path":"src/focus/x.ts"}],"claims":["\u0000src/focus/x.ts"],"prefixes":[],"sha":"<named>","raw":null}}
+{"id":"unit_manifest-00171","out":{"ok":true,"writes":[{"path":".claude/settings.json"}],"claims":["\u0000.claude/settings.json"],"prefixes":[],"sha":"3dc11bc37b991d816b635d84786e48778c6b14c6de0cde1e246d85989a7ada78","raw":null}}
+{"id":"unit_manifest-00172","out":{"ok":true,"writes":[{"path":".claude/settings.json"}],"claims":["\u0000.claude/settings.json"],"prefixes":[],"sha":"3dc11bc37b991d816b635d84786e48778c6b14c6de0cde1e246d85989a7ada78","raw":null}}
+{"id":"unit_manifest-00173","out":{"ok":false,"reason":"writes[0].path is inside the framework record/shell exclusions","unrecorded":null}}
+{"id":"unit_manifest-00174","out":{"ok":false,"reason":"writes[0].path is inside the framework record/shell exclusions","unrecorded":null}}
+{"id":"unit_manifest-00175","out":{"ok":false,"reason":"writes[0].path is inside the framework record/shell exclusions","unrecorded":null}}
+{"id":"unit_manifest-00176","out":{"ok":false,"reason":"writes[0].path is inside the framework record/shell exclusions","unrecorded":null}}
+{"id":"unit_manifest-00177","out":{"ok":false,"reason":"writes[0].path is inside the framework record/shell exclusions","unrecorded":null}}
+{"id":"unit_manifest-00178","out":{"ok":false,"reason":"writes[0].path is inside the framework record/shell exclusions","unrecorded":null}}
+{"id":"unit_manifest-00179","out":{"ok":false,"reason":"writes[0].path is inside the framework record/shell exclusions","unrecorded":null}}
+{"id":"unit_manifest-00180","out":{"ok":false,"reason":"writes[0].path is inside the framework record/shell exclusions","unrecorded":null}}
+{"id":"unit_manifest-00181","out":{"ok":true,"writes":[{"path":"node_modules/x.js"}],"claims":["\u0000node_modules/x.js"],"prefixes":[],"sha":"9ca6537b38f279c0bde7c0fc33f021c9da949c20963be56b05d8dfb5013e7d24","raw":null}}
+{"id":"unit_manifest-00182","out":{"ok":true,"writes":[{"path":"node_modules/x.js"}],"claims":["\u0000node_modules/x.js"],"prefixes":[],"sha":"9ca6537b38f279c0bde7c0fc33f021c9da949c20963be56b05d8dfb5013e7d24","raw":null}}
+{"id":"unit_manifest-00183","out":{"ok":true,"writes":[{"path":".git/config"}],"claims":["\u0000.git/config"],"prefixes":[],"sha":"736138872404c8039e6f09f44bbb75c97f2c4a3300a481be15c9d5aac5568ecb","raw":null}}
+{"id":"unit_manifest-00184","out":{"ok":true,"writes":[{"path":".git/config"}],"claims":["\u0000.git/config"],"prefixes":[],"sha":"736138872404c8039e6f09f44bbb75c97f2c4a3300a481be15c9d5aac5568ecb","raw":null}}
+{"id":"unit_manifest-00185","out":{"ok":true,"writes":[{"path":".git/"}],"claims":[],"prefixes":["\u0000.git/"],"sha":"37895cc91d4d8274f990857ef3371e1d978781b55175598caf7cfa713b04c291","raw":null}}
+{"id":"unit_manifest-00186","out":{"ok":true,"writes":[{"path":".git/"}],"claims":[],"prefixes":["\u0000.git/"],"sha":"37895cc91d4d8274f990857ef3371e1d978781b55175598caf7cfa713b04c291","raw":null}}
+{"id":"unit_manifest-00187","out":{"ok":false,"reason":"writes[1] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00188","out":{"ok":false,"reason":"writes[1] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00189","out":{"ok":true,"writes":[{"path":"src/lib/"},{"path":"src/lib/b.ts"}],"claims":["\u0000src/lib/b.ts"],"prefixes":["\u0000src/lib/"],"sha":"0d3a2a641c979b0ed9fb50295e623cfb90f1b781774992839d6098e062d12fdf","raw":null}}
+{"id":"unit_manifest-00190","out":{"ok":false,"reason":"writes[2].path: \"src/\" contains ignored application source \"src/secret.ts\"","unrecorded":null}}
+{"id":"unit_manifest-00191","out":{"ok":false,"reason":"writes[1].path: \"gen/out.js\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00192","out":{"ok":true,"writes":[{"path":"src/a.ts"},{"path":"src/nope.ts"},{"path":"docs/readme.md"},{"path":".gitignore"}],"claims":["\u0000.gitignore","\u0000docs/readme.md","\u0000src/a.ts","\u0000src/nope.ts"],"prefixes":[],"sha":"7affc728af8da3c146484e0446461c913022e264d271bf474a56e70d758f14c3","raw":null}}
+{"id":"unit_manifest-00193","out":{"ok":false,"reason":"writes[1] must be an object","unrecorded":null}}
+{"id":"unit_manifest-00194","out":{"ok":false,"reason":"writes[1].repo \"api\" is not recorded for this intent","unrecorded":"api"}}
+{"id":"unit_manifest-00195","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00196","out":{"ok":false,"reason":"writes[1].path: \"src/lib\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00197","out":{"ok":true,"writes":[{"path":"Z.ts"},{"path":"a.ts"},{"path":"B/"},{"path":"b/"},{"path":"é/"},{"path":"e/"}],"claims":["\u0000Z.ts","\u0000a.ts"],"prefixes":["\u0000B/","\u0000b/","\u0000e/","\u0000é/"],"sha":"19dd99a76cf541dac285a5143c586c12cd2cd82d13c9545c4af98f5ec5e0b4d5","raw":null}}
+{"id":"unit_manifest-00198","out":{"ok":true,"writes":[{"path":"src/secret.ts"}],"claims":["\u0000src/secret.ts"],"prefixes":[],"sha":"0548d9b585947ef0d17f3eda857750002c16636c22aae6380d18c9b4207e459f","raw":null}}
+{"id":"unit_manifest-00199","out":{"ok":true,"writes":[{"path":"gen/kept.js"}],"claims":["\u0000gen/kept.js"],"prefixes":[],"sha":"dc323882cd57447050f588799591bcfc8041c8294356dd387030a9476b321f08","raw":null}}
+{"id":"unit_manifest-00200","out":{"ok":false,"reason":"writes[0].path: \"gen/\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00201","out":{"ok":false,"reason":"writes[0].path: \"gen/out.js\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00202","out":{"ok":false,"reason":"writes[0].path: \"src/lib\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00203","out":{"ok":true,"writes":[{"path":"src/lib/"}],"claims":[],"prefixes":["\u0000src/lib/"],"sha":"998964b76742a383a1cc4da23485f1c89bf839b5e4448d4c54f9507c597b431e","raw":null}}
+{"id":"unit_manifest-00204","out":{"ok":true,"writes":[{"path":"src/a.ts"}],"claims":["\u0000src/a.ts"],"prefixes":[],"sha":"15dfffcfece03a66b43d07383fa0a33fb46d3e73a56f9d079eadea9d4ddad860","raw":null}}
+{"id":"unit_manifest-00205","out":{"ok":true,"writes":[{"path":"src/a.ts/"}],"claims":[],"prefixes":["\u0000src/a.ts/"],"sha":"1b66405018676570157d36a92b42f62fdd7d25f15dc4dcf1422138c50efd232b","raw":null}}
+{"id":"unit_manifest-00206","out":{"ok":false,"reason":"writes[0].path: \"src/lib\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00207","out":{"ok":true,"writes":[{"path":"src/lib"}],"claims":["\u0000src/lib"],"prefixes":[],"sha":"c856789f72031ea98f2903a8c1e52d1c7f8f0a567c392cf79129968974d7cc82","raw":null}}
+{"id":"unit_manifest-00208","out":{"ok":true,"writes":[{"path":"src/lib/"}],"claims":[],"prefixes":["\u0000src/lib/"],"sha":"998964b76742a383a1cc4da23485f1c89bf839b5e4448d4c54f9507c597b431e","raw":null}}
+{"id":"unit_manifest-00209","out":{"ok":true,"writes":[{"path":"src/lib/"}],"claims":[],"prefixes":["\u0000src/lib/"],"sha":"998964b76742a383a1cc4da23485f1c89bf839b5e4448d4c54f9507c597b431e","raw":null}}
+{"id":"unit_manifest-00210","out":{"ok":true,"writes":[{"path":"src/lib/b.ts"}],"claims":["\u0000src/lib/b.ts"],"prefixes":[],"sha":"c75a6b8be795a9f28e54d6ce55aed07a374ed0e47e2ea0291097fdd8a966d8cc","raw":null}}
+{"id":"unit_manifest-00211","out":{"ok":true,"writes":[{"path":"src/lib/b.ts"}],"claims":["\u0000src/lib/b.ts"],"prefixes":[],"sha":"c75a6b8be795a9f28e54d6ce55aed07a374ed0e47e2ea0291097fdd8a966d8cc","raw":null}}
+{"id":"unit_manifest-00212","out":{"ok":false,"reason":"writes[0].path: \"src/a.ts\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00213","out":{"ok":true,"writes":[{"path":"src/a.ts/"}],"claims":[],"prefixes":["\u0000src/a.ts/"],"sha":"1b66405018676570157d36a92b42f62fdd7d25f15dc4dcf1422138c50efd232b","raw":null}}
+{"id":"unit_manifest-00214","out":{"ok":true,"writes":[{"path":"src/a.ts"}],"claims":["\u0000src/a.ts"],"prefixes":[],"sha":"15dfffcfece03a66b43d07383fa0a33fb46d3e73a56f9d079eadea9d4ddad860","raw":null}}
+{"id":"unit_manifest-00215","out":{"ok":false,"reason":"writes[0].path: \"gen/out.js\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00216","out":{"ok":false,"reason":"writes[0].path: \"gen/\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00217","out":{"ok":false,"reason":"writes[0].path: \"src/\" contains ignored application source \"src/secret.ts\"","unrecorded":null}}
+{"id":"unit_manifest-00218","out":{"ok":false,"reason":"writes[0].path: \"src/lib\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00219","out":{"ok":false,"reason":"writes[0].path: Git could not verify ignore rules for \"gen/out.js\"","unrecorded":null}}
+{"id":"unit_manifest-00220","out":{"ok":false,"reason":"writes[0].path: Git could not verify ignore rules for \"src/lib\"","unrecorded":null}}
+{"id":"unit_manifest-00221","out":{"ok":false,"reason":"writes[0].path: Git could not verify ignore rules for \"src/\"","unrecorded":null}}
+{"id":"unit_manifest-00222","out":{"ok":true,"writes":[{"path":"vendor/lib"}],"claims":["\u0000vendor/lib"],"prefixes":[],"sha":"97b996ea734f521a95277f002fa0207c864ec7739b03c316b33fb533834b11ec","raw":null}}
+{"id":"unit_manifest-00223","out":{"ok":false,"reason":"writes[0].path: \"vendor/lib\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00224","out":{"ok":true,"writes":[{"path":"vendor/lib/"}],"claims":[],"prefixes":["\u0000vendor/lib/"],"sha":"f5ddb70a6b2b910528063e60b4e8b4fda8242fb55b25aaa3152fb12eb8ad0832","raw":null}}
+{"id":"unit_manifest-00225","out":{"ok":true,"writes":[{"path":"vendor/lib/"}],"claims":[],"prefixes":["\u0000vendor/lib/"],"sha":"f5ddb70a6b2b910528063e60b4e8b4fda8242fb55b25aaa3152fb12eb8ad0832","raw":null}}
+{"id":"unit_manifest-00226","out":{"ok":true,"writes":[{"path":"vendor/lib/x.ts"}],"claims":["\u0000vendor/lib/x.ts"],"prefixes":[],"sha":"90279d72ad7929816877b5a7c22fa80b43550520e6b743536732ddfb7f3154d9","raw":null}}
+{"id":"unit_manifest-00227","out":{"ok":true,"writes":[{"path":"vendor/lib/x.ts"}],"claims":["\u0000vendor/lib/x.ts"],"prefixes":[],"sha":"90279d72ad7929816877b5a7c22fa80b43550520e6b743536732ddfb7f3154d9","raw":null}}
+{"id":"unit_manifest-00228","out":{"ok":true,"writes":[{"path":"vendor/"}],"claims":[],"prefixes":["\u0000vendor/"],"sha":"66313a9bc23247062f7c735e261a8ed494bd143e604805397b3a4e989ea85400","raw":null}}
+{"id":"unit_manifest-00229","out":{"ok":true,"writes":[{"path":"vendor/"}],"claims":[],"prefixes":["\u0000vendor/"],"sha":"66313a9bc23247062f7c735e261a8ed494bd143e604805397b3a4e989ea85400","raw":null}}
+{"id":"unit_manifest-00230","out":{"ok":true,"writes":[{"path":"gen/out.js"}],"claims":["\u0000gen/out.js"],"prefixes":[],"sha":"d01fa4fd1099504a90b78791f78f7585bc84d784136e7c8708af3c0b4a55e20e","raw":null}}
+{"id":"unit_manifest-00231","out":{"ok":false,"reason":"writes[0].path: \"gen/\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00232","out":{"ok":false,"reason":"writes[0].path: \"logs/x.log\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00233","out":{"ok":false,"reason":"writes[0].path: \"logs/\" contains ignored application source \"logs/x.log\"","unrecorded":null}}
+{"id":"unit_manifest-00234","out":{"ok":true,"writes":[{"path":"gen/out.js"}],"claims":["\u0000gen/out.js"],"prefixes":[],"sha":"d01fa4fd1099504a90b78791f78f7585bc84d784136e7c8708af3c0b4a55e20e","raw":null}}
+{"id":"unit_manifest-00235","out":{"ok":true,"writes":[{"path":"gen/"}],"claims":[],"prefixes":["\u0000gen/"],"sha":"6f9847da1a9752eb7502e2e00d802f85f69d74eefd7644017dfa3a0d44b745f7","raw":null}}
+{"id":"unit_manifest-00236","out":{"ok":false,"reason":"writes[0].path: \"logs/x.log\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00237","out":{"ok":false,"reason":"writes[0].path: \"logs/\" contains ignored application source \"logs/x.log\"","unrecorded":null}}
+{"id":"unit_manifest-00238","out":{"ok":false,"reason":"writes[0].path: \"gen/out.js\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00239","out":{"ok":false,"reason":"writes[0].path: \"gen/\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00240","out":{"ok":false,"reason":"writes[0].path: \"logs/x.log\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00241","out":{"ok":false,"reason":"writes[0].path: \"logs/\" contains ignored application source \"logs/x.log\"","unrecorded":null}}
+{"id":"unit_manifest-00242","out":{"ok":false,"reason":"writes[0].path: \"gen/out.js\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00243","out":{"ok":false,"reason":"writes[0].path: \"gen/\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00244","out":{"ok":true,"writes":[{"path":"logs/x.log"}],"claims":["\u0000logs/x.log"],"prefixes":[],"sha":"bcc8862022aa335c198da03cef8c87674940af59a6526b2f43be504b878e1f35","raw":null}}
+{"id":"unit_manifest-00245","out":{"ok":false,"reason":"writes[0].path: \"logs/\" contains ignored application source \"logs/x.log\"","unrecorded":null}}
+{"id":"unit_manifest-00246","out":{"ok":false,"reason":"writes[0].path: \"gen/out.js\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00247","out":{"ok":false,"reason":"writes[0].path: \"gen/\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00248","out":{"ok":false,"reason":"writes[0].path: \"logs/x.log\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00249","out":{"ok":false,"reason":"writes[0].path: \"logs/\" contains ignored application source \"logs/x.log\"","unrecorded":null}}
+{"id":"unit_manifest-00250","out":{"ok":false,"reason":"writes[0].path: \"gen/out.js\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00251","out":{"ok":false,"reason":"writes[0].path: \"gen/\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00252","out":{"ok":false,"reason":"writes[0].path: \"logs/x.log\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00253","out":{"ok":false,"reason":"writes[0].path: \"logs/\" contains ignored application source \"logs/x.log\"","unrecorded":null}}
+{"id":"unit_manifest-00254","out":{"ok":false,"reason":"writes[0].path: \"gen/out.js\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00255","out":{"ok":false,"reason":"writes[0].path: \"gen/\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00256","out":{"ok":false,"reason":"writes[0].path: \"logs/x.log\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00257","out":{"ok":false,"reason":"writes[0].path: \"logs/\" contains ignored application source \"logs/x.log\"","unrecorded":null}}
+{"id":"unit_manifest-00258","out":{"ok":false,"reason":"writes[0].path: \"gen/out.js\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00259","out":{"ok":false,"reason":"writes[0].path: \"gen/\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00260","out":{"ok":false,"reason":"writes[0].path: \"logs/x.log\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00261","out":{"ok":false,"reason":"writes[0].path: \"logs/\" contains ignored application source \"logs/x.log\"","unrecorded":null}}
+{"id":"unit_manifest-00262","out":{"ok":true,"writes":[{"path":"gen/out.js"}],"claims":["\u0000gen/out.js"],"prefixes":[],"sha":"d01fa4fd1099504a90b78791f78f7585bc84d784136e7c8708af3c0b4a55e20e","raw":null}}
+{"id":"unit_manifest-00263","out":{"ok":false,"reason":"writes[0].path: \"gen/\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00264","out":{"ok":false,"reason":"writes[0].path: \"logs/x.log\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00265","out":{"ok":false,"reason":"writes[0].path: \"logs/\" contains ignored application source \"logs/x.log\"","unrecorded":null}}
+{"id":"unit_manifest-00266","out":{"ok":false,"reason":"writes[0].path: \"gen/out.js\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00267","out":{"ok":true,"writes":[{"path":"src/link.ts"}],"claims":["\u0000src/link.ts"],"prefixes":[],"sha":"c328b00319569048f20fa4074a41898d719cbf61616922f9638acbfd4052c0d8","raw":null}}
+{"id":"unit_manifest-00268","out":{"ok":true,"writes":[{"path":"src/link.ts/"}],"claims":[],"prefixes":["\u0000src/link.ts/"],"sha":"f4482096d4121d3a96670947d91a2d13e2bb0a550b8739f522fef8596ced81b2","raw":null}}
+{"id":"unit_manifest-00269","out":{"ok":false,"reason":"writes[0].path: \"src/link.ts/x.ts\" traverses symlinked directory \"src/link.ts\". Source claims bind link text, not target bytes; claim the real target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00270","out":{"ok":true,"writes":[{"path":"src/abs.ts"}],"claims":["\u0000src/abs.ts"],"prefixes":[],"sha":"4b73ace082fddca60ad731fa72d12c7b95a59850dce1a2306bf3a811615fd451","raw":null}}
+{"id":"unit_manifest-00271","out":{"ok":true,"writes":[{"path":"src/abs.ts/"}],"claims":[],"prefixes":["\u0000src/abs.ts/"],"sha":"469d47d379abdacda412a321cd71fd87c37463af55334e88d7599ba060fd22dc","raw":null}}
+{"id":"unit_manifest-00272","out":{"ok":false,"reason":"writes[0].path: \"src/abs.ts/x.ts\" traverses symlinked directory \"src/abs.ts\". Source claims bind link text, not target bytes; claim the real target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00273","out":{"ok":true,"writes":[{"path":"src/dir"}],"claims":["\u0000src/dir"],"prefixes":[],"sha":"284fab64127f2408390a1e5ad729d230786584f68d87f6a2decc2e36470dd310","raw":null}}
+{"id":"unit_manifest-00274","out":{"ok":false,"reason":"writes[0].path: \"src/dir/\" contains symlink \"src/dir\" whose fully resolved target is not bindable: \"src/lib\" is a directory and cannot be bound through a symlinked directory claim. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00275","out":{"ok":false,"reason":"writes[0].path: \"src/dir/x.ts\" traverses symlinked directory \"src/dir\". Source claims bind link text, not target bytes; claim the real target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00276","out":{"ok":false,"reason":"writes[0].path: \"src/out.ts\" contains symlink \"src/out.ts\" whose fully resolved target \"/tmp/outside.ts\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00277","out":{"ok":false,"reason":"writes[0].path: \"src/out.ts/\" contains symlink \"src/out.ts\" whose fully resolved target \"/tmp/outside.ts\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00278","out":{"ok":false,"reason":"writes[0].path: \"src/out.ts/x.ts\" traverses symlinked directory \"src/out.ts\". Source claims bind link text, not target bytes; claim the real target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00279","out":{"ok":false,"reason":"writes[0].path: \"src/outdir\" contains symlink \"src/outdir\" whose fully resolved target \"/tmp\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00280","out":{"ok":false,"reason":"writes[0].path: \"src/outdir/\" contains symlink \"src/outdir\" whose fully resolved target \"/tmp\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00281","out":{"ok":false,"reason":"writes[0].path: \"src/outdir/x.ts\" traverses symlinked directory \"src/outdir\". Source claims bind link text, not target bytes; claim the real target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00282","out":{"ok":false,"reason":"writes[0].path: \"src/dangling.ts\" contains symlink \"src/dangling.ts\" whose fully resolved target \"src/nope.ts\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00283","out":{"ok":false,"reason":"writes[0].path: \"src/dangling.ts/\" contains symlink \"src/dangling.ts\" whose fully resolved target \"src/nope.ts\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00284","out":{"ok":false,"reason":"writes[0].path: \"src/dangling.ts/x.ts\" traverses symlinked directory \"src/dangling.ts\". Source claims bind link text, not target bytes; claim the real target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00285","out":{"ok":false,"reason":"writes[0].path: \"src/loop1\" contains symlink \"src/loop1\" whose fully resolved target \"src/loop2\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00286","out":{"ok":false,"reason":"writes[0].path: \"src/loop1/\" contains symlink \"src/loop1\" whose fully resolved target \"src/loop2\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00287","out":{"ok":false,"reason":"writes[0].path: \"src/loop1/x.ts\" traverses symlinked directory \"src/loop1\". Source claims bind link text, not target bytes; claim the real target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00288","out":{"ok":false,"reason":"writes[0].path: \"src/loop2\" contains symlink \"src/loop2\" whose fully resolved target \"src/loop1\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00289","out":{"ok":false,"reason":"writes[0].path: \"src/loop2/\" contains symlink \"src/loop2\" whose fully resolved target \"src/loop1\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00290","out":{"ok":false,"reason":"writes[0].path: \"src/loop2/x.ts\" traverses symlinked directory \"src/loop2\". Source claims bind link text, not target bytes; claim the real target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00291","out":{"ok":false,"reason":"writes[0].path: \"src/chain1\" contains symlink \"src/chain1\" whose fully resolved target \"src/chain2\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00292","out":{"ok":false,"reason":"writes[0].path: \"src/chain1/\" contains symlink \"src/chain1\" whose fully resolved target \"src/chain2\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00293","out":{"ok":false,"reason":"writes[0].path: \"src/chain1/x.ts\" traverses symlinked directory \"src/chain1\". Source claims bind link text, not target bytes; claim the real target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00294","out":{"ok":true,"writes":[{"path":"src/chain2"}],"claims":["\u0000src/chain2"],"prefixes":[],"sha":"3e02c7174c153f32366197fdd91250ceba2a3c707a3ff1313de69070b831b418","raw":null}}
+{"id":"unit_manifest-00295","out":{"ok":true,"writes":[{"path":"src/chain2/"}],"claims":[],"prefixes":["\u0000src/chain2/"],"sha":"722673af3aed01b83ea9739e6f608e1eb06424293adea53166afc942bdbe7292","raw":null}}
+{"id":"unit_manifest-00296","out":{"ok":false,"reason":"writes[0].path: \"src/chain2/x.ts\" traverses symlinked directory \"src/chain2\". Source claims bind link text, not target bytes; claim the real target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00297","out":{"ok":false,"reason":"writes[0].path: \"src/engine.ts\" contains symlink \"src/engine.ts\" whose fully resolved target \"focus/spaces/default/intents/intents.json\" is excluded from source evidence. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00298","out":{"ok":false,"reason":"writes[0].path: \"src/engine.ts/\" contains symlink \"src/engine.ts\" whose fully resolved target \"focus/spaces/default/intents/intents.json\" is excluded from source evidence. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00299","out":{"ok":false,"reason":"writes[0].path: \"src/engine.ts/x.ts\" traverses symlinked directory \"src/engine.ts\". Source claims bind link text, not target bytes; claim the real target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00300","out":{"ok":false,"reason":"writes[0].path: \"src/ignored.js\" contains symlink \"src/ignored.js\" whose fully resolved target is not bindable: \"gen/out.js\" is ignored by Git and cannot be source-review evidence. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00301","out":{"ok":false,"reason":"writes[0].path: \"src/ignored.js/\" contains symlink \"src/ignored.js\" whose fully resolved target is not bindable: \"gen/out.js\" is ignored by Git and cannot be source-review evidence. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00302","out":{"ok":false,"reason":"writes[0].path: \"src/ignored.js/x.ts\" traverses symlinked directory \"src/ignored.js\". Source claims bind link text, not target bytes; claim the real target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00303","out":{"ok":true,"writes":[{"path":"src/gendir"}],"claims":["\u0000src/gendir"],"prefixes":[],"sha":"0c3b588ab4286c7ce816d54b3a27a703cc72df89a2a835d98c70bea1ae694897","raw":null}}
+{"id":"unit_manifest-00304","out":{"ok":false,"reason":"writes[0].path: \"src/gendir/\" contains symlink \"src/gendir\" whose fully resolved target is not bindable: \"gen\" is a directory and cannot be bound through a symlinked directory claim. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00305","out":{"ok":false,"reason":"writes[0].path: \"src/gendir/x.ts\" traverses symlinked directory \"src/gendir\". Source claims bind link text, not target bytes; claim the real target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00306","out":{"ok":true,"writes":[{"path":"src/self"}],"claims":["\u0000src/self"],"prefixes":[],"sha":"3441f498b17dcd2b11de79c1aaf9880472ebeabe71053f31bcbe1be268d27612","raw":null}}
+{"id":"unit_manifest-00307","out":{"ok":false,"reason":"writes[0].path: \"src/self/\" contains symlink \"src/self\" whose fully resolved target is not bindable: \"src\" is a directory and cannot be bound through a symlinked directory claim. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00308","out":{"ok":false,"reason":"writes[0].path: \"src/self/x.ts\" traverses symlinked directory \"src/self\". Source claims bind link text, not target bytes; claim the real target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00309","out":{"ok":true,"writes":[{"path":"src/up"}],"claims":["\u0000src/up"],"prefixes":[],"sha":"656ae09b7732e3a4f51c09163203fde5f643fd10b0e27c4ad8bd2284c49fe4a0","raw":null}}
+{"id":"unit_manifest-00310","out":{"ok":false,"reason":"writes[0].path: \"src/up/\" contains symlink \"src/up\" whose fully resolved target is not bindable: \"\" is a directory and cannot be bound through a symlinked directory claim. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00311","out":{"ok":false,"reason":"writes[0].path: \"src/up/x.ts\" traverses symlinked directory \"src/up\". Source claims bind link text, not target bytes; claim the real target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00312","out":{"ok":false,"reason":"writes[0].path: \"src/settings\" contains symlink \"src/settings\" whose fully resolved target \"focus.settings.json\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00313","out":{"ok":false,"reason":"writes[0].path: \"src/settings/\" contains symlink \"src/settings\" whose fully resolved target \"focus.settings.json\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00314","out":{"ok":false,"reason":"writes[0].path: \"src/settings/x.ts\" traverses symlinked directory \"src/settings\". Source claims bind link text, not target bytes; claim the real target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00315","out":{"ok":false,"reason":"writes[0].path: \"src/tracked.ts\" contains symlink \"src/tracked.ts\" whose fully resolved target is not bindable: \"src/secret.ts\" is ignored by Git and cannot be source-review evidence. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00316","out":{"ok":false,"reason":"writes[0].path: \"src/tracked.ts/\" contains symlink \"src/tracked.ts\" whose fully resolved target is not bindable: \"src/secret.ts\" is ignored by Git and cannot be source-review evidence. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00317","out":{"ok":false,"reason":"writes[0].path: \"src/tracked.ts/x.ts\" traverses symlinked directory \"src/tracked.ts\". Source claims bind link text, not target bytes; claim the real target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00318","out":{"ok":false,"reason":"writes[0].path: \"src/loop1\" contains symlink \"src/loop1\" whose target contains a cycle. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00319","out":{"ok":false,"reason":"writes[0].path: \"src/loop1/\" contains symlink \"src/loop1\" whose target contains a cycle. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00320","out":{"ok":false,"reason":"writes[0].path: \"src/\" contains ignored application source \"src/secret.ts\"","unrecorded":null}}
+{"id":"unit_manifest-00321","out":{"ok":false,"reason":"writes[0].path: \"src/loop1\" contains symlink \"src/loop1\" whose target contains a cycle. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00322","out":{"ok":false,"reason":"writes[0].path: \"src/loop1/\" contains symlink \"src/loop1\" whose target contains a cycle. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00323","out":{"ok":false,"reason":"writes[0].path: \"src/\" contains ignored application source \"src/secret.ts\"","unrecorded":null}}
+{"id":"unit_manifest-00324","out":{"ok":true,"writes":[{"path":"src/chain1"}],"claims":["\u0000src/chain1"],"prefixes":[],"sha":"8fd5b14a27ad78163a67198c8dd65f2935833bdcba0901f1221a5770a8718c44","raw":null}}
+{"id":"unit_manifest-00325","out":{"ok":true,"writes":[{"path":"src/chain1/"}],"claims":[],"prefixes":["\u0000src/chain1/"],"sha":"b8d4dd187623afe130b652692d76548719008e84c6c718ed3417545c0df7ef6c","raw":null}}
+{"id":"unit_manifest-00326","out":{"ok":false,"reason":"writes[0].path: \"src/\" contains ignored application source \"src/secret.ts\"","unrecorded":null}}
+{"id":"unit_manifest-00327","out":{"ok":true,"writes":[{"path":"src/chain1"}],"claims":["\u0000src/chain1"],"prefixes":[],"sha":"8fd5b14a27ad78163a67198c8dd65f2935833bdcba0901f1221a5770a8718c44","raw":null}}
+{"id":"unit_manifest-00328","out":{"ok":false,"reason":"writes[0].path: \"src/chain1/\" contains symlink \"src/chain1\" whose fully resolved target is not bindable: \"src/lib\" is a directory and cannot be bound through a symlinked directory claim. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00329","out":{"ok":false,"reason":"writes[0].path: \"src/\" contains ignored application source \"src/secret.ts\"","unrecorded":null}}
+{"id":"unit_manifest-00330","out":{"ok":false,"reason":"writes[0].path: \"src/chain1\" contains symlink \"src/chain1\" whose fully resolved target is not bindable: \"gen/out.js\" is ignored by Git and cannot be source-review evidence. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00331","out":{"ok":false,"reason":"writes[0].path: \"src/chain1/\" contains symlink \"src/chain1\" whose fully resolved target is not bindable: \"gen/out.js\" is ignored by Git and cannot be source-review evidence. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00332","out":{"ok":false,"reason":"writes[0].path: \"src/\" contains ignored application source \"src/secret.ts\"","unrecorded":null}}
+{"id":"unit_manifest-00333","out":{"ok":true,"writes":[{"path":"src/lib/"}],"claims":[],"prefixes":["\u0000src/lib/"],"sha":"998964b76742a383a1cc4da23485f1c89bf839b5e4448d4c54f9507c597b431e","raw":null}}
+{"id":"unit_manifest-00334","out":{"ok":false,"reason":"writes[0].path: \"src/\" contains ignored application source \"src/secret.ts\"","unrecorded":null}}
+{"id":"unit_manifest-00335","out":{"ok":true,"writes":[{"path":"src/lib/deep/"}],"claims":[],"prefixes":["\u0000src/lib/deep/"],"sha":"cfff0c2675258dbe86cba10788e71c0f3b3cce5758c38a596c63be650b4abde0","raw":null}}
+{"id":"unit_manifest-00336","out":{"ok":false,"reason":"writes[0].path: \"src/lib/\" contains symlink \"src/lib/deep/up\" whose fully resolved target is not bindable: \"src\" is a directory and cannot be bound through a symlinked directory claim. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00337","out":{"ok":false,"reason":"writes[0].path: \"src/\" contains ignored application source \"src/secret.ts\"","unrecorded":null}}
+{"id":"unit_manifest-00338","out":{"ok":false,"reason":"writes[0].path: \"src/lib/deep/\" contains symlink \"src/lib/deep/up\" whose fully resolved target is not bindable: \"src\" is a directory and cannot be bound through a symlinked directory claim. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00339","out":{"ok":false,"reason":"writes[0].path: \"src/lib/\" contains symlink \"src/lib/out\" whose fully resolved target \"/tmp/x\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00340","out":{"ok":false,"reason":"writes[0].path: \"src/\" contains ignored application source \"src/secret.ts\"","unrecorded":null}}
+{"id":"unit_manifest-00341","out":{"ok":true,"writes":[{"path":"src/lib/deep/"}],"claims":[],"prefixes":["\u0000src/lib/deep/"],"sha":"cfff0c2675258dbe86cba10788e71c0f3b3cce5758c38a596c63be650b4abde0","raw":null}}
+{"id":"unit_manifest-00342","out":{"ok":false,"reason":"writes[0].path: \"src/lib/\" contains symlink \"src/lib/gen\" whose fully resolved target is not bindable: \"gen\" is a directory and cannot be bound through a symlinked directory claim. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00343","out":{"ok":false,"reason":"writes[0].path: \"src/\" contains ignored application source \"src/secret.ts\"","unrecorded":null}}
+{"id":"unit_manifest-00344","out":{"ok":true,"writes":[{"path":"src/lib/deep/"}],"claims":[],"prefixes":["\u0000src/lib/deep/"],"sha":"cfff0c2675258dbe86cba10788e71c0f3b3cce5758c38a596c63be650b4abde0","raw":null}}
+{"id":"unit_manifest-00345","out":{"ok":false,"reason":"writes[0].path: \"src/lib/\" contains symlink \"src/lib/x\" whose fully resolved target is not bindable: \"src/lib/deep\" is a directory and cannot be bound through a symlinked directory claim. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00346","out":{"ok":false,"reason":"writes[0].path: \"src/\" contains ignored application source \"src/secret.ts\"","unrecorded":null}}
+{"id":"unit_manifest-00347","out":{"ok":true,"writes":[{"path":"src/lib/deep/"}],"claims":[],"prefixes":["\u0000src/lib/deep/"],"sha":"cfff0c2675258dbe86cba10788e71c0f3b3cce5758c38a596c63be650b4abde0","raw":null}}
+{"id":"unit_manifest-00348","out":{"ok":false,"reason":"writes[0].path: \"src/lib/\" contains symlink \"src/lib/g.js\" whose fully resolved target is not bindable: \"gen/out.js\" is ignored by Git and cannot be source-review evidence. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00349","out":{"ok":false,"reason":"writes[0].path: \"src/\" contains ignored application source \"src/secret.ts\"","unrecorded":null}}
+{"id":"unit_manifest-00350","out":{"ok":true,"writes":[{"path":"src/lib/deep/"}],"claims":[],"prefixes":["\u0000src/lib/deep/"],"sha":"cfff0c2675258dbe86cba10788e71c0f3b3cce5758c38a596c63be650b4abde0","raw":null}}
+{"id":"unit_manifest-00351","out":{"ok":false,"reason":"writes[0].path: \"src/lib/\" contains symlink \"src/lib/d\" whose fully resolved target \"src/lib/nope\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00352","out":{"ok":false,"reason":"writes[0].path: \"src/\" contains ignored application source \"src/secret.ts\"","unrecorded":null}}
+{"id":"unit_manifest-00353","out":{"ok":true,"writes":[{"path":"src/lib/deep/"}],"claims":[],"prefixes":["\u0000src/lib/deep/"],"sha":"cfff0c2675258dbe86cba10788e71c0f3b3cce5758c38a596c63be650b4abde0","raw":null}}
+{"id":"unit_manifest-00354","out":{"ok":false,"reason":"writes[0].path: \"src/far\" contains symlink \"src/far\" whose target exceeds 40 symlink hops. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00355","out":{"ok":true,"writes":[{"path":"src/far"}],"claims":["\u0000src/far"],"prefixes":[],"sha":"389d60e146d15924a183c629c967fd6c5e4c83bcc80174228f59a0e153cd702e","raw":null}}
+{"id":"unit_manifest-00356","out":{"ok":false,"reason":"writes[0].path: \"src/h\" contains symlink \"src/h\" whose fully resolved target \".claude/agents/x.md\" is excluded from source evidence. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00357","out":{"ok":true,"writes":[{"path":"src/h"}],"claims":["\u0000src/h"],"prefixes":[],"sha":"08c00e7aa96e2b6570be0ff422eb5a1008083d30aad6859ae8acde0d4b3c6fce","raw":null}}
+{"id":"unit_manifest-00358","out":{"ok":true,"writes":[{"path":"src/h"}],"claims":["\u0000src/h"],"prefixes":[],"sha":"08c00e7aa96e2b6570be0ff422eb5a1008083d30aad6859ae8acde0d4b3c6fce","raw":null}}
+{"id":"unit_manifest-00359","out":{"ok":true,"writes":[{"path":"src/h"}],"claims":["\u0000src/h"],"prefixes":[],"sha":"08c00e7aa96e2b6570be0ff422eb5a1008083d30aad6859ae8acde0d4b3c6fce","raw":null}}
+{"id":"unit_manifest-00360","out":{"ok":true,"writes":[{"path":"src/h"}],"claims":["\u0000src/h"],"prefixes":[],"sha":"08c00e7aa96e2b6570be0ff422eb5a1008083d30aad6859ae8acde0d4b3c6fce","raw":null}}
+{"id":"unit_manifest-00361","out":{"ok":true,"writes":[{"path":"src/h"}],"claims":["\u0000src/h"],"prefixes":[],"sha":"08c00e7aa96e2b6570be0ff422eb5a1008083d30aad6859ae8acde0d4b3c6fce","raw":null}}
+{"id":"unit_manifest-00362","out":{"ok":false,"reason":"writes[0].repo is required for a multi-repo intent","unrecorded":null}}
+{"id":"unit_manifest-00363","out":{"ok":true,"writes":[{"repo":"api","path":"src/a.ts"}],"claims":["api\u0000src/a.ts"],"prefixes":[],"sha":"700bcaaa427f1c0129a6e19b63b4a3bdeadb68a8b880c4a8f98e506b9dd10dd0","raw":null}}
+{"id":"unit_manifest-00364","out":{"ok":true,"writes":[{"repo":"web","path":"src/a.ts"},{"repo":"api","path":"src/lib/"}],"claims":["web\u0000src/a.ts"],"prefixes":["api\u0000src/lib/"],"sha":"3376e4e6abd93b988a69149369a5a7ae299b760754e4b7f831a723030a1e452f","raw":null}}
+{"id":"unit_manifest-00365","out":{"ok":false,"reason":"writes[0].path: \"gen/out.js\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00366","out":{"ok":false,"reason":"writes[0].repo \"other\" is not recorded for this intent","unrecorded":"other"}}
+{"id":"unit_manifest-00367","out":{"ok":true,"writes":[{"repo":"api","path":"src/a.ts"},{"repo":"web","path":"src/a.ts"}],"claims":["api\u0000src/a.ts","web\u0000src/a.ts"],"prefixes":[],"sha":"02257e52ad5eece2ed8672a440ddc51fdd6b5be5a217df0b57f5f3fec4fca711","raw":null}}
+{"id":"unit_manifest-00368","out":{"ok":false,"reason":"writes[1] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00369","out":{"ok":false,"reason":"writes[0].repo is required for a multi-repo intent","unrecorded":null}}
+{"id":"unit_manifest-00370","out":{"ok":false,"reason":"writes[0].repo is required for a multi-repo intent","unrecorded":null}}
+{"id":"unit_manifest-00371","out":{"ok":true,"writes":[{"repo":"api","path":"focus/x"}],"claims":["api\u0000focus/x"],"prefixes":[],"sha":"<named>","raw":null}}
+{"id":"unit_manifest-00372","out":{"ok":true,"writes":[{"repo":"api","path":"focus.settings.json"}],"claims":["api\u0000focus.settings.json"],"prefixes":[],"sha":"<named>","raw":null}}
+{"id":"unit_manifest-00373","out":{"ok":false,"reason":"writes[0].path: \"src/l\" contains symlink \"src/l\" whose fully resolved target \"{P}/web/src/a.ts\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00374","out":{"ok":true,"writes":[{"path":"src/a.ts"}],"claims":["api\u0000src/a.ts"],"prefixes":[],"sha":"15dfffcfece03a66b43d07383fa0a33fb46d3e73a56f9d079eadea9d4ddad860","raw":null}}
+{"id":"unit_manifest-00375","out":{"ok":true,"writes":[{"repo":"api","path":"src/a.ts"}],"claims":["api\u0000src/a.ts"],"prefixes":[],"sha":"700bcaaa427f1c0129a6e19b63b4a3bdeadb68a8b880c4a8f98e506b9dd10dd0","raw":null}}
+{"id":"unit_manifest-00376","out":{"ok":false,"reason":"writes[0].repo \"web\" is not recorded for this intent","unrecorded":"web"}}
+{"id":"unit_manifest-00377","out":{"ok":false,"reason":"writes[0].path: \"gen/out.js\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00378","out":{"ok":false,"reason":"writes[0].repo \"other\" is not recorded for this intent","unrecorded":"other"}}
+{"id":"unit_manifest-00379","out":{"ok":false,"reason":"writes[1].repo \"web\" is not recorded for this intent","unrecorded":"web"}}
+{"id":"unit_manifest-00380","out":{"ok":false,"reason":"writes[1] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00381","out":{"ok":true,"writes":[{"path":"api/src/a.ts"}],"claims":["api\u0000api/src/a.ts"],"prefixes":[],"sha":"c68638359bbcb782f424dc601d55e1514919ed12201f1600e4c4b33e0a50a1c3","raw":null}}
+{"id":"unit_manifest-00382","out":{"ok":true,"writes":[{"path":"focus/x"}],"claims":["api\u0000focus/x"],"prefixes":[],"sha":"<named>","raw":null}}
+{"id":"unit_manifest-00383","out":{"ok":true,"writes":[{"repo":"api","path":"focus/x"}],"claims":["api\u0000focus/x"],"prefixes":[],"sha":"<named>","raw":null}}
+{"id":"unit_manifest-00384","out":{"ok":true,"writes":[{"repo":"api","path":"focus.settings.json"}],"claims":["api\u0000focus.settings.json"],"prefixes":[],"sha":"<named>","raw":null}}
+{"id":"unit_manifest-00385","out":{"ok":false,"reason":"writes[0].path: \"src/l\" contains symlink \"src/l\" whose fully resolved target \"{P}/web/src/a.ts\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00386","out":{"ok":false,"reason":"writes[0].repo is required for a multi-repo intent","unrecorded":null}}
+{"id":"unit_manifest-00387","out":{"ok":true,"writes":[{"repo":"api","path":"src/a.ts"}],"claims":["api\u0000src/a.ts"],"prefixes":[],"sha":"700bcaaa427f1c0129a6e19b63b4a3bdeadb68a8b880c4a8f98e506b9dd10dd0","raw":null}}
+{"id":"unit_manifest-00388","out":{"ok":true,"writes":[{"repo":"web","path":"src/a.ts"},{"repo":"api","path":"src/lib/"}],"claims":["web\u0000src/a.ts"],"prefixes":["api\u0000src/lib/"],"sha":"3376e4e6abd93b988a69149369a5a7ae299b760754e4b7f831a723030a1e452f","raw":null}}
+{"id":"unit_manifest-00389","out":{"ok":false,"reason":"writes[0].path: \"gen/out.js\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00390","out":{"ok":false,"reason":"writes[0].repo \"other\" is not recorded for this intent","unrecorded":"other"}}
+{"id":"unit_manifest-00391","out":{"ok":true,"writes":[{"repo":"api","path":"src/a.ts"},{"repo":"web","path":"src/a.ts"}],"claims":["api\u0000src/a.ts","web\u0000src/a.ts"],"prefixes":[],"sha":"02257e52ad5eece2ed8672a440ddc51fdd6b5be5a217df0b57f5f3fec4fca711","raw":null}}
+{"id":"unit_manifest-00392","out":{"ok":false,"reason":"writes[1] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00393","out":{"ok":false,"reason":"writes[0].repo is required for a multi-repo intent","unrecorded":null}}
+{"id":"unit_manifest-00394","out":{"ok":false,"reason":"writes[0].repo is required for a multi-repo intent","unrecorded":null}}
+{"id":"unit_manifest-00395","out":{"ok":true,"writes":[{"repo":"api","path":"focus/x"}],"claims":["api\u0000focus/x"],"prefixes":[],"sha":"<named>","raw":null}}
+{"id":"unit_manifest-00396","out":{"ok":true,"writes":[{"repo":"api","path":"focus.settings.json"}],"claims":["api\u0000focus.settings.json"],"prefixes":[],"sha":"<named>","raw":null}}
+{"id":"unit_manifest-00397","out":{"ok":false,"reason":"writes[0].path: \"src/l\" contains symlink \"src/l\" whose fully resolved target \"{P}/web/src/a.ts\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00398","out":{"ok":true,"writes":[{"path":"src/a.ts"}],"claims":["\u0000src/a.ts"],"prefixes":[],"sha":"15dfffcfece03a66b43d07383fa0a33fb46d3e73a56f9d079eadea9d4ddad860","raw":null}}
+{"id":"unit_manifest-00399","out":{"ok":false,"reason":"writes[0].repo \"api\" is not recorded for this intent","unrecorded":"api"}}
+{"id":"unit_manifest-00400","out":{"ok":false,"reason":"writes[0].repo \"web\" is not recorded for this intent","unrecorded":"web"}}
+{"id":"unit_manifest-00401","out":{"ok":false,"reason":"writes[0].repo \"api\" is not recorded for this intent","unrecorded":"api"}}
+{"id":"unit_manifest-00402","out":{"ok":false,"reason":"writes[0].repo \"other\" is not recorded for this intent","unrecorded":"other"}}
+{"id":"unit_manifest-00403","out":{"ok":false,"reason":"writes[0].repo \"api\" is not recorded for this intent","unrecorded":"api"}}
+{"id":"unit_manifest-00404","out":{"ok":false,"reason":"writes[0].repo \"api\" is not recorded for this intent","unrecorded":"api"}}
+{"id":"unit_manifest-00405","out":{"ok":true,"writes":[{"path":"api/src/a.ts"}],"claims":["\u0000api/src/a.ts"],"prefixes":[],"sha":"c68638359bbcb782f424dc601d55e1514919ed12201f1600e4c4b33e0a50a1c3","raw":null}}
+{"id":"unit_manifest-00406","out":{"ok":false,"reason":"writes[0].path is inside the framework record/shell exclusions","unrecorded":null}}
+{"id":"unit_manifest-00407","out":{"ok":false,"reason":"writes[0].repo \"api\" is not recorded for this intent","unrecorded":"api"}}
+{"id":"unit_manifest-00408","out":{"ok":false,"reason":"writes[0].repo \"api\" is not recorded for this intent","unrecorded":"api"}}
+{"id":"unit_manifest-00409","out":{"ok":false,"reason":"writes[0].repo \"api\" is not recorded for this intent","unrecorded":"api"}}
+{"id":"unit_manifest-00410","out":{"ok":false,"reason":"writes[0].repo is required for a multi-repo intent","unrecorded":null}}
+{"id":"unit_manifest-00411","out":{"ok":true,"writes":[{"repo":"api","path":"src/a.ts"}],"claims":["api\u0000src/a.ts"],"prefixes":[],"sha":"700bcaaa427f1c0129a6e19b63b4a3bdeadb68a8b880c4a8f98e506b9dd10dd0","raw":null}}
+{"id":"unit_manifest-00412","out":{"ok":false,"reason":"writes[0].repo \"web\" is not recorded for this intent","unrecorded":"web"}}
+{"id":"unit_manifest-00413","out":{"ok":false,"reason":"writes[0].path: \"gen/out.js\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00414","out":{"ok":false,"reason":"writes[0].repo \"other\" is not recorded for this intent","unrecorded":"other"}}
+{"id":"unit_manifest-00415","out":{"ok":false,"reason":"writes[1].repo \"web\" is not recorded for this intent","unrecorded":"web"}}
+{"id":"unit_manifest-00416","out":{"ok":false,"reason":"writes[1] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00417","out":{"ok":false,"reason":"writes[0].repo is required for a multi-repo intent","unrecorded":null}}
+{"id":"unit_manifest-00418","out":{"ok":false,"reason":"writes[0].repo is required for a multi-repo intent","unrecorded":null}}
+{"id":"unit_manifest-00419","out":{"ok":true,"writes":[{"repo":"api","path":"focus/x"}],"claims":["api\u0000focus/x"],"prefixes":[],"sha":"<named>","raw":null}}
+{"id":"unit_manifest-00420","out":{"ok":true,"writes":[{"repo":"api","path":"focus.settings.json"}],"claims":["api\u0000focus.settings.json"],"prefixes":[],"sha":"<named>","raw":null}}
+{"id":"unit_manifest-00421","out":{"ok":false,"reason":"writes[0].path: \"src/l\" contains symlink \"src/l\" whose fully resolved target \"{P}/web/src/a.ts\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00422","out":{"ok":false,"reason":"writes[0].path: cannot resolve repository root (<host>)","unrecorded":null}}
+{"id":"unit_manifest-00423","out":{"ok":false,"reason":"writes[0].repo \"api\" is not recorded for this intent","unrecorded":"api"}}
+{"id":"unit_manifest-00424","out":{"ok":false,"reason":"writes[0].repo \"web\" is not recorded for this intent","unrecorded":"web"}}
+{"id":"unit_manifest-00425","out":{"ok":false,"reason":"writes[0].repo \"api\" is not recorded for this intent","unrecorded":"api"}}
+{"id":"unit_manifest-00426","out":{"ok":false,"reason":"writes[0].repo \"other\" is not recorded for this intent","unrecorded":"other"}}
+{"id":"unit_manifest-00427","out":{"ok":false,"reason":"writes[0].repo \"api\" is not recorded for this intent","unrecorded":"api"}}
+{"id":"unit_manifest-00428","out":{"ok":false,"reason":"writes[0].repo \"api\" is not recorded for this intent","unrecorded":"api"}}
+{"id":"unit_manifest-00429","out":{"ok":false,"reason":"writes[0].path: cannot resolve repository root (<host>)","unrecorded":null}}
+{"id":"unit_manifest-00430","out":{"ok":false,"reason":"writes[0].path: cannot resolve repository root (<host>)","unrecorded":null}}
+{"id":"unit_manifest-00431","out":{"ok":false,"reason":"writes[0].repo \"api\" is not recorded for this intent","unrecorded":"api"}}
+{"id":"unit_manifest-00432","out":{"ok":false,"reason":"writes[0].repo \"api\" is not recorded for this intent","unrecorded":"api"}}
+{"id":"unit_manifest-00433","out":{"ok":false,"reason":"writes[0].repo \"api\" is not recorded for this intent","unrecorded":"api"}}
+{"id":"unit_manifest-00434","out":{"ok":false,"reason":"writes[0].path: cannot resolve repository root (<host>)","unrecorded":null}}
+{"id":"unit_manifest-00435","out":{"ok":false,"reason":"writes[0].repo \"api\" is not recorded for this intent","unrecorded":"api"}}
+{"id":"unit_manifest-00436","out":{"ok":false,"reason":"writes[0].repo \"web\" is not recorded for this intent","unrecorded":"web"}}
+{"id":"unit_manifest-00437","out":{"ok":false,"reason":"writes[0].repo \"api\" is not recorded for this intent","unrecorded":"api"}}
+{"id":"unit_manifest-00438","out":{"ok":false,"reason":"writes[0].repo \"other\" is not recorded for this intent","unrecorded":"other"}}
+{"id":"unit_manifest-00439","out":{"ok":false,"reason":"writes[0].repo \"api\" is not recorded for this intent","unrecorded":"api"}}
+{"id":"unit_manifest-00440","out":{"ok":false,"reason":"writes[0].repo \"api\" is not recorded for this intent","unrecorded":"api"}}
+{"id":"unit_manifest-00441","out":{"ok":false,"reason":"writes[0].path: cannot resolve repository root (<host>)","unrecorded":null}}
+{"id":"unit_manifest-00442","out":{"ok":false,"reason":"writes[0].path: cannot resolve repository root (<host>)","unrecorded":null}}
+{"id":"unit_manifest-00443","out":{"ok":false,"reason":"writes[0].repo \"api\" is not recorded for this intent","unrecorded":"api"}}
+{"id":"unit_manifest-00444","out":{"ok":false,"reason":"writes[0].repo \"api\" is not recorded for this intent","unrecorded":"api"}}
+{"id":"unit_manifest-00445","out":{"ok":false,"reason":"writes[0].repo \"api\" is not recorded for this intent","unrecorded":"api"}}
+{"id":"unit_manifest-00446","out":{"ok":true,"writes":[{"repo":"api","path":"src/a.ts"}],"claims":["api\u0000src/a.ts"],"prefixes":[],"sha":"700bcaaa427f1c0129a6e19b63b4a3bdeadb68a8b880c4a8f98e506b9dd10dd0","raw":null}}
+{"id":"unit_manifest-00447","out":{"ok":true,"writes":[{"repo":"web","path":"src/a.ts"}],"claims":["web\u0000src/a.ts"],"prefixes":[],"sha":"9cd5146e36bdaae190314024b4143c3837947041cbf78e8b67ea3e77b6eed7ff","raw":null}}
+{"id":"unit_manifest-00448","out":{"ok":false,"reason":"writes[0].path: cannot resolve repository root (<host>)","unrecorded":null}}
+{"id":"unit_manifest-00449","out":{"ok":false,"reason":"writes[0].path: \"src/x\" contains symlink \"src/x\" whose fully resolved hop \"{P}/web/d/y\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00450","out":{"ok":false,"reason":"writes[0].path: \"src/\" contains ignored application source \"src/secret.ts\"","unrecorded":null}}
+{"id":"unit_manifest-00451","out":{"ok":false,"reason":"writes[0].path: \"x/\" contains symlink \"x/out\" whose fully resolved target \"{P}/web/src/a.ts\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00452","out":{"ok":true,"writes":[{"path":"src/a.ts"}],"claims":["\u0000src/a.ts"],"prefixes":[],"sha":"15dfffcfece03a66b43d07383fa0a33fb46d3e73a56f9d079eadea9d4ddad860","raw":null}}
+{"id":"unit_manifest-00453","out":{"ok":false,"reason":"writes[0].path: \"src/lib/b.ts\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00454","out":{"ok":false,"reason":"writes[0].path: \"src/a.ts\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00455","out":{"ok":false,"reason":"writes[0].path: \"src/a.ts\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00456","out":{"ok":true,"writes":[{"path":"src/a.ts"}],"claims":["\u0000src/a.ts"],"prefixes":[],"sha":"15dfffcfece03a66b43d07383fa0a33fb46d3e73a56f9d079eadea9d4ddad860","raw":null}}
+{"id":"unit_manifest-00457","out":{"ok":false,"reason":"writes[0].path: \"src/lib/\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00458","out":{"ok":false,"reason":"writes[0].path: \"src/\" contains ignored application source \"src/lib/b.ts\"","unrecorded":null}}
+{"id":"unit_manifest-00459","out":{"ok":false,"reason":"writes[0].path: \"src/lib/\" contains ignored application source \"src/lib/deep/c.ts\"","unrecorded":null}}
+{"id":"unit_manifest-00460","out":{"ok":false,"reason":"writes[0].path: \"src/lib/\" contains ignored application source \"src/lib/deep/c.ts\"","unrecorded":null}}
+{"id":"unit_manifest-00461","out":{"ok":true,"writes":[{"path":"src/a.ts"}],"claims":["\u0000src/a.ts"],"prefixes":[],"sha":"15dfffcfece03a66b43d07383fa0a33fb46d3e73a56f9d079eadea9d4ddad860","raw":null}}
+{"id":"unit_manifest-00462","out":{"ok":true,"writes":[{"path":"src/a.ts"}],"claims":["\u0000src/a.ts"],"prefixes":[],"sha":"15dfffcfece03a66b43d07383fa0a33fb46d3e73a56f9d079eadea9d4ddad860","raw":null}}
+{"id":"unit_manifest-00463","out":{"ok":false,"reason":"writes[0].path: \"src/a.ts\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00464","out":{"ok":false,"reason":"writes[0].path: \"src/a.ts\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00465","out":{"ok":false,"reason":"writes[0].path: \"src/lib/deep/\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00466","out":{"ok":false,"reason":"writes[0].path: \"src/app/[id]/\" contains ignored application source \"src/app/[id]/page.tsx\"","unrecorded":null}}
+{"id":"unit_manifest-00467","out":{"ok":true,"writes":[{"path":"src/app/[id]/page.tsx"}],"claims":["\u0000src/app/[id]/page.tsx"],"prefixes":[],"sha":"4678966c09a7f22afa8044ab465b3f99231a55b29c1f719e14ede87ed814834f","raw":null}}
+{"id":"unit_manifest-00468","out":{"ok":false,"reason":"writes[0].path: \"src/lib/\" contains ignored application source \"src/lib/b.ts\"","unrecorded":null}}
+{"id":"unit_manifest-00469","out":{"ok":false,"reason":"writes[0].path: \"src/lib/b.ts\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00470","out":{"ok":false,"reason":"writes[1].path: \"src/lib/\" contains ignored application source \"src/lib/deep/c.ts\"","unrecorded":null}}
+{"id":"unit_manifest-00471","out":{"ok":false,"reason":"writes[0].path: \"src/lib/\" contains ignored application source \"src/lib/deep/c.ts\"","unrecorded":null}}
+{"id":"unit_manifest-00472","out":{"ok":true,"writes":[{"path":"nope.ts/"},{"path":"app/x/"}],"claims":[],"prefixes":["\u0000app/x/","\u0000nope.ts/"],"sha":"0e6c9a7d24414af63074b62342ab65eef8b1f1901be5c9a1165701a17ccf1a21","raw":null}}
+{"id":"unit_manifest-00473","out":{"ok":true,"writes":[{"path":"Docs/Docs/"},{"path":"src/"}],"claims":[],"prefixes":["\u0000Docs/Docs/","\u0000src/"],"sha":"c5c55b62835c70f01483cbcbd6314e0d0576e9288ee611cb41906dbef4b34817","raw":null}}
+{"id":"unit_manifest-00474","out":{"ok":false,"reason":"writes[2].path: \"gen/c.go/a b\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00475","out":{"ok":true,"writes":[{"path":"src/[id]/"},{"path":"src/[id]"}],"claims":["\u0000src/[id]"],"prefixes":["\u0000src/[id]/"],"sha":"a8b19c307dbb7a8e821da5bcd2bf3168a574efa2e161c9730942030326efc3a7","raw":null}}
+{"id":"unit_manifest-00476","out":{"ok":false,"reason":"writes[3].path: \"l2/\" contains symlink \"l2\" whose fully resolved target \"/tmp/out\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00477","out":{"ok":true,"writes":[{"path":"l9"},{"path":"src/Docs/c.go/b.py/"}],"claims":["\u0000l9"],"prefixes":["\u0000src/Docs/c.go/b.py/"],"sha":"56bf212889c6144d335215cb8898a7f70da6a6073d189aab1b2d13a97d6ea040","raw":null}}
+{"id":"unit_manifest-00478","out":{"ok":false,"reason":"writes[3].path: \"l3/\" contains symlink \"l3\" whose fully resolved target \"/tmp/out\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00479","out":{"ok":false,"reason":"writes[0].path: \"out/build/lib\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00480","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00481","out":{"ok":true,"writes":[{"path":"src/"},{"path":"src/app/a b/c.go/"}],"claims":[],"prefixes":["\u0000src/","\u0000src/app/a b/c.go/"],"sha":"ef5acb7c0e35d8e8e24dcade639c0632bb03b15e417aea697cca44dc72f3b4dc","raw":null}}
+{"id":"unit_manifest-00482","out":{"ok":false,"reason":"writes[0].path: \"x/c.go\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00483","out":{"ok":false,"reason":"writes[3] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00484","out":{"ok":true,"writes":[{"path":"nope.ts"},{"path":"été"}],"claims":["\u0000nope.ts","\u0000été"],"prefixes":[],"sha":"45d39b384acaae95039b843a0a5584c43efcbf6cbfd302be148f6089c568e53f","raw":null}}
+{"id":"unit_manifest-00485","out":{"ok":true,"writes":[{"path":"a.ts/src"}],"claims":["\u0000a.ts/src"],"prefixes":[],"sha":"2e99043b33085d45065b142597d1fe49beeaea275134144b396bfe5edf96b00f","raw":null}}
+{"id":"unit_manifest-00486","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00487","out":{"ok":true,"writes":[{"path":".gitignore/"}],"claims":[],"prefixes":["\u0000.gitignore/"],"sha":"b156365ce554af219cb131a8ba9517df78e2ddf17cba32c08fdd118079717d81","raw":null}}
+{"id":"unit_manifest-00488","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00489","out":{"ok":true,"writes":[{"path":"out/"}],"claims":[],"prefixes":["\u0000out/"],"sha":"f71ddc1048db6bb3b23356e94f25a5e9e1c722ea51f327f01871ced11500fed5","raw":null}}
+{"id":"unit_manifest-00490","out":{"ok":true,"writes":[{"path":"app/src/src/a b/"},{"path":"gen/a b/"}],"claims":[],"prefixes":["\u0000app/src/src/a b/","\u0000gen/a b/"],"sha":"984635fdcbddd5f71bd5365a3b3a00a778f4a7da2f70213e3edd5454e6ffbc3e","raw":null}}
+{"id":"unit_manifest-00491","out":{"ok":true,"writes":[{"path":"a.ts/app/src"},{"path":"l8"}],"claims":["\u0000a.ts/app/src","\u0000l8"],"prefixes":[],"sha":"3bfd6078e23605784759c887e268b2dc37183d1923598e94451a657c0930c15f","raw":null}}
+{"id":"unit_manifest-00492","out":{"ok":true,"writes":[{"path":"été/out"},{"path":"src/"},{"path":".gitignore"},{"path":"été/out/"}],"claims":["\u0000.gitignore","\u0000été/out"],"prefixes":["\u0000src/","\u0000été/out/"],"sha":"15615ddd40ed612d40ba2d20e569ff8127f94770d078ca029aed449056bfcae8","raw":null}}
+{"id":"unit_manifest-00493","out":{"ok":false,"reason":"writes[0].path: \"build/[id]/out\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00494","out":{"ok":false,"reason":"writes[1].path: \"src/x/lib\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00495","out":{"ok":false,"reason":"writes[3] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00496","out":{"ok":false,"reason":"writes[0].path: \"l3\" contains symlink \"l3\" whose fully resolved target \"/tmp/out\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00497","out":{"ok":true,"writes":[{"path":"Docs/Docs/[id]"}],"claims":["\u0000Docs/Docs/[id]"],"prefixes":[],"sha":"ca8217fc6698c95df790a5559ab8f52be297569c616fe762fa79a1bd368d11c1","raw":null}}
+{"id":"unit_manifest-00498","out":{"ok":true,"writes":[{"path":"a.ts/a.ts"}],"claims":["\u0000a.ts/a.ts"],"prefixes":[],"sha":"b21d190c5e0f5c9f0b0b8fbfa841f37590fa9d5a2021bff7c3dd4116d54c6605","raw":null}}
+{"id":"unit_manifest-00499","out":{"ok":true,"writes":[{"path":"[id]"},{"path":"x/été/logs/"},{"path":"nope.ts"},{"path":".gitignore"},{"path":"l2"}],"claims":["\u0000.gitignore","\u0000[id]","\u0000l2","\u0000nope.ts"],"prefixes":["\u0000x/été/logs/"],"sha":"b1e069f643013acc2dc8963f0da4e06693033ce5024e6b45128f5bd9fa30fd35","raw":null}}
+{"id":"unit_manifest-00500","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00501","out":{"ok":true,"writes":[{"path":"app/logs/gen/"},{"path":"Docs/"},{"path":"b.py/c.go/gen/app"}],"claims":["\u0000b.py/c.go/gen/app"],"prefixes":["\u0000Docs/","\u0000app/logs/gen/"],"sha":"ae7e4cd5e43fbb61638469aae11e4f6206899f4e7e78b683a28781c8d9b97b8d","raw":null}}
+{"id":"unit_manifest-00502","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00503","out":{"ok":true,"writes":[{"path":"logs"}],"claims":["\u0000logs"],"prefixes":[],"sha":"ae31edc6111f5d5b4c2512711b49af8fedda59b68e47e93f050f16e30cf9d88d","raw":null}}
+{"id":"unit_manifest-00504","out":{"ok":false,"reason":"writes[1].path: \"l4/\" contains symlink \"l4\" whose fully resolved target \"/tmp/out\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00505","out":{"ok":false,"reason":"writes[1] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00506","out":{"ok":true,"writes":[{"path":"src/"}],"claims":[],"prefixes":["\u0000src/"],"sha":"6bc777f1d59f1b5827226579b43af62fc9e32a8d04dd23f87a7116275c3346c5","raw":null}}
+{"id":"unit_manifest-00507","out":{"ok":false,"reason":"writes[0].path: \"logs/x/a b\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00508","out":{"ok":true,"writes":[{"path":"logs"},{"path":"logs/"}],"claims":["\u0000logs"],"prefixes":["\u0000logs/"],"sha":"f9b2f2b5e12c8c8b7f8aeb27f48d579395d76a0967546a860a841edfa0b1e816","raw":null}}
+{"id":"unit_manifest-00509","out":{"ok":true,"writes":[{"path":".gitignore/"}],"claims":[],"prefixes":["\u0000.gitignore/"],"sha":"1589e8d9b00c59cc2a459530d3e1aa1d30d432bbb6430a21b0db35328259c0e3","raw":null}}
+{"id":"unit_manifest-00510","out":{"ok":true,"writes":[{"path":"lib"},{"path":"l3"},{"path":"out/c.go/[id]/"}],"claims":["\u0000l3","\u0000lib"],"prefixes":["\u0000out/c.go/[id]/"],"sha":"e5751f9d5a0fc29202984c9b70529b354ec733b46848bc734b65a4bff3ef090a","raw":null}}
+{"id":"unit_manifest-00511","out":{"ok":true,"writes":[{"path":"src/out"},{"path":"c.go/"}],"claims":["\u0000src/out"],"prefixes":["\u0000c.go/"],"sha":"06ef39803703cb1eee4d4d212e5f0dc34e205bbeee753fa62c37c86b7b2fc06b","raw":null}}
+{"id":"unit_manifest-00512","out":{"ok":false,"reason":"writes[0].path: \"l6/\" contains symlink \"l6\" whose fully resolved target \"/tmp/out\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00513","out":{"ok":false,"reason":"writes[3].path: \"lib/été/b.py/\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00514","out":{"ok":false,"reason":"writes[0].path: \"build/out/out\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00515","out":{"ok":true,"writes":[{"path":".gitignore"},{"path":"logs/c.go/b.py"},{"path":"out"},{"path":"logs/c.go/"}],"claims":["\u0000.gitignore","\u0000logs/c.go/b.py","\u0000out"],"prefixes":["\u0000logs/c.go/"],"sha":"90cda8836f69fb887d90f4ddfc17b341975569d8f68e892d656a70b0a74e44f6","raw":null}}
+{"id":"unit_manifest-00516","out":{"ok":true,"writes":[{"path":"app"},{"path":"l7/"}],"claims":["\u0000app"],"prefixes":["\u0000l7/"],"sha":"2a13f2d05a8db11437dacc837fecb3d2a3a4b2f6ff7e661696cabf006dc8dc29","raw":null}}
+{"id":"unit_manifest-00517","out":{"ok":true,"writes":[{"path":"src/"},{"path":"a.ts/b.py/x/out"}],"claims":["\u0000a.ts/b.py/x/out"],"prefixes":["\u0000src/"],"sha":"54dc66705c11b903d96e13d46888549146c2fc79dc23ef39406a30f541863533","raw":null}}
+{"id":"unit_manifest-00518","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00519","out":{"ok":false,"reason":"writes[3].path: \"Docs\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00520","out":{"ok":true,"writes":[{"path":"b.py/src/"}],"claims":[],"prefixes":["\u0000b.py/src/"],"sha":"d3270d04cb63181acaaf5b90488f45eab673b82887fc138fd80f1022d18606fe","raw":null}}
+{"id":"unit_manifest-00521","out":{"ok":true,"writes":[{"path":"été/logs/"}],"claims":[],"prefixes":["\u0000été/logs/"],"sha":"c2c3121932bd11b8ec21b453fcdcc690362ba9aae88421b58fc61d66a13d6f66","raw":null}}
+{"id":"unit_manifest-00522","out":{"ok":false,"reason":"writes[0].path: \"b.py/gen/\" contains ignored application source \"b.py/gen/Docs\"","unrecorded":null}}
+{"id":"unit_manifest-00523","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00524","out":{"ok":true,"writes":[{"path":"src/a.ts/"},{"path":"l4"}],"claims":["\u0000l4"],"prefixes":["\u0000src/a.ts/"],"sha":"0b5dc15bdaab566c50158b35a891eb1d668375541d2167606a475797aa8980b2","raw":null}}
+{"id":"unit_manifest-00525","out":{"ok":false,"reason":"writes[0].path: \"l1/\" contains symlink \"l1\" whose fully resolved target \"nope\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00526","out":{"ok":false,"reason":"writes[2].path: \"l1\" contains symlink \"l1\" whose fully resolved target \"nope\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00527","out":{"ok":false,"reason":"writes[3] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00528","out":{"ok":false,"reason":"writes[1].path: \"Docs/a.ts/a b\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00529","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00530","out":{"ok":true,"writes":[{"path":"gen/app"}],"claims":["\u0000gen/app"],"prefixes":[],"sha":"23445f9bfc403e7a6ab60ef5b077832a17552ae30b4ac0ae1b2d996883d152b2","raw":null}}
+{"id":"unit_manifest-00531","out":{"ok":false,"reason":"writes[0].path: \"gen/[id]/c.go/été\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00532","out":{"ok":true,"writes":[{"path":"l8/"}],"claims":[],"prefixes":["\u0000l8/"],"sha":"c33aae5ef5aff229ee56338d13de8aa5f2e8f9b91ea1b3a430b1e95804b69caa","raw":null}}
+{"id":"unit_manifest-00533","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00534","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00535","out":{"ok":true,"writes":[{"path":"src/"}],"claims":[],"prefixes":["\u0000src/"],"sha":"6bc777f1d59f1b5827226579b43af62fc9e32a8d04dd23f87a7116275c3346c5","raw":null}}
+{"id":"unit_manifest-00536","out":{"ok":false,"reason":"writes[1].path: \"l3/\" contains symlink \"l3\" whose fully resolved target is not bindable: \"gen/a.ts\" is ignored by Git and cannot be source-review evidence. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00537","out":{"ok":false,"reason":"writes[0].path: \"src/app/b.py\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00538","out":{"ok":true,"writes":[{"path":"nope.ts/"}],"claims":[],"prefixes":["\u0000nope.ts/"],"sha":"5f0316fc610ad0443f87a44461bba40e72b904c3828dd4fac961696d3d7e8fdc","raw":null}}
+{"id":"unit_manifest-00539","out":{"ok":false,"reason":"writes[0].path: \"l0/\" contains symlink \"l0\" whose fully resolved target \"nope\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00540","out":{"ok":true,"writes":[{"path":"a.ts/logs/été/"},{"path":"a.ts/logs/été"},{"path":"build"},{"path":"gen/app/build/x/"}],"claims":["\u0000a.ts/logs/été","\u0000build"],"prefixes":["\u0000a.ts/logs/été/","\u0000gen/app/build/x/"],"sha":"cbe4e38a7c127cd79688c7af22c8dfb84be95d43f8e05d6168bf23b5048c268f","raw":null}}
+{"id":"unit_manifest-00541","out":{"ok":true,"writes":[{"path":"logs/src/x/logs"},{"path":"b.py/a.ts/"},{"path":"src/"}],"claims":["\u0000logs/src/x/logs"],"prefixes":["\u0000b.py/a.ts/","\u0000src/"],"sha":"846a76eaba2b89d4a2536651e3103a827ebb62145f4898f1a87ea452be20243e","raw":null}}
+{"id":"unit_manifest-00542","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00543","out":{"ok":false,"reason":"writes[0].path: \"src\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00544","out":{"ok":false,"reason":"writes[0].path: \"l4\" contains symlink \"l4\" whose fully resolved target \"/tmp/out\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00545","out":{"ok":false,"reason":"writes[0].path: \"app/été/c.go\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00546","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00547","out":{"ok":false,"reason":"writes[0].path: \"été/été/src/out/\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00548","out":{"ok":false,"reason":"writes[0].path: \"c.go\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00549","out":{"ok":false,"reason":"writes[1] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00550","out":{"ok":false,"reason":"writes[2].path: \"build\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00551","out":{"ok":false,"reason":"writes[2] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00552","out":{"ok":false,"reason":"writes[3].path: \"l2/\" contains symlink \"l2\" whose fully resolved target \"nope\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00553","out":{"ok":true,"writes":[{"path":"src/build/logs/"},{"path":"nope.ts"},{"path":"lib/x/logs"}],"claims":["\u0000lib/x/logs","\u0000nope.ts"],"prefixes":["\u0000src/build/logs/"],"sha":"7241c023561730bb68c29310e1242e45b0e8eb67c58752e69341e5f50f151a78","raw":null}}
+{"id":"unit_manifest-00554","out":{"ok":false,"reason":"writes[0].path: \"app/logs/logs\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00555","out":{"ok":false,"reason":"writes[0].path: \"l5\" contains symlink \"l5\" whose fully resolved target \"nope\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00556","out":{"ok":true,"writes":[{"path":"gen/a.ts/logs/c.go/"},{"path":"x"},{"path":"src/"},{"path":"nope.ts/"}],"claims":["\u0000x"],"prefixes":["\u0000gen/a.ts/logs/c.go/","\u0000nope.ts/","\u0000src/"],"sha":"5d8dc6872d6f37db44282a1863a023add7537b449b63f32c8327bbebfe4f2e60","raw":null}}
+{"id":"unit_manifest-00557","out":{"ok":true,"writes":[{"path":"logs/x/b.py"},{"path":"logs/x"},{"path":"gen/a b/gen/c.go"}],"claims":["\u0000gen/a b/gen/c.go","\u0000logs/x","\u0000logs/x/b.py"],"prefixes":[],"sha":"0701c2bd289ec4afc9380a47f3749af90239a6456fba12a0100f88722677776c","raw":null}}
+{"id":"unit_manifest-00558","out":{"ok":true,"writes":[{"path":"a b/logs/été/"}],"claims":[],"prefixes":["\u0000a b/logs/été/"],"sha":"8d9a1a062b18b2b442596163cce622602f2caa9a88424e55251a90845d645ee2","raw":null}}
+{"id":"unit_manifest-00559","out":{"ok":true,"writes":[{"path":"c.go/"},{"path":"l3/"},{"path":".gitignore"}],"claims":["\u0000.gitignore"],"prefixes":["\u0000c.go/","\u0000l3/"],"sha":"71cad701159d190be06c691ebccaba2b3d34b077a67c25467f0a3f980b8f52ce","raw":null}}
+{"id":"unit_manifest-00560","out":{"ok":false,"reason":"writes[3].path: \"Docs\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00561","out":{"ok":false,"reason":"writes[0].path: \"l2\" contains symlink \"l2\" whose fully resolved target \"/tmp/out\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00562","out":{"ok":true,"writes":[{"path":"b.py/b.py/b.py"},{"path":"b.py/b.py"}],"claims":["\u0000b.py/b.py","\u0000b.py/b.py/b.py"],"prefixes":[],"sha":"f24a04ac1ebe5f8411c619fc40403b788f2bc76b0e02c1e34e3449ea001ae558","raw":null}}
+{"id":"unit_manifest-00563","out":{"ok":true,"writes":[{"path":"nope.ts"},{"path":".gitignore/"},{"path":"l5"}],"claims":["\u0000l5","\u0000nope.ts"],"prefixes":["\u0000.gitignore/"],"sha":"68be6d30413a8435b8c129bce33860ad1e9d3478b6f6fc8b0421a5b09d2202b4","raw":null}}
+{"id":"unit_manifest-00564","out":{"ok":true,"writes":[{"path":"src/"}],"claims":[],"prefixes":["\u0000src/"],"sha":"6bc777f1d59f1b5827226579b43af62fc9e32a8d04dd23f87a7116275c3346c5","raw":null}}
+{"id":"unit_manifest-00565","out":{"ok":false,"reason":"writes[1].path: \"b.py/c.go/app\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00566","out":{"ok":false,"reason":"writes[3].path: \"l9\" contains symlink \"l9\" whose fully resolved target \"/tmp/out\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00567","out":{"ok":false,"reason":"writes[0].path: \"a.ts/b.py\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00568","out":{"ok":true,"writes":[{"path":"src/"}],"claims":[],"prefixes":["\u0000src/"],"sha":"6bc777f1d59f1b5827226579b43af62fc9e32a8d04dd23f87a7116275c3346c5","raw":null}}
+{"id":"unit_manifest-00569","out":{"ok":true,"writes":[{"path":"lib"},{"path":"b.py/gen"},{"path":"logs/src/été"},{"path":"out"}],"claims":["\u0000b.py/gen","\u0000lib","\u0000logs/src/été","\u0000out"],"prefixes":[],"sha":"0408f7e59622950e41c2aefb7532adabc166ef14dd9ea4a9ad6db3e203fad758","raw":null}}
+{"id":"unit_manifest-00570","out":{"ok":false,"reason":"writes[0].path: \"l9/\" contains symlink \"l9\" whose fully resolved target \"/tmp/out\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00571","out":{"ok":true,"writes":[{"path":"nope.ts/"},{"path":"été"},{"path":"l7/"}],"claims":["\u0000été"],"prefixes":["\u0000l7/","\u0000nope.ts/"],"sha":"d151ed35155348d101037f3437a0b41e0c47a1b353cc42070ad38d879d2aa418","raw":null}}
+{"id":"unit_manifest-00572","out":{"ok":true,"writes":[{"path":"a b/été/[id]"},{"path":"out/Docs"},{"path":"l3"},{"path":"a b/été/[id]/[id]"}],"claims":["\u0000a b/été/[id]","\u0000a b/été/[id]/[id]","\u0000l3","\u0000out/Docs"],"prefixes":[],"sha":"0438e53d1fc158527ba618f1af2763242dbc995615fd66d66ec0cfad3194cf16","raw":null}}
+{"id":"unit_manifest-00573","out":{"ok":true,"writes":[{"path":"src/gen"},{"path":"app/"},{"path":"l7/"}],"claims":["\u0000src/gen"],"prefixes":["\u0000app/","\u0000l7/"],"sha":"a32381d9e6cc978a148b32e004c35fd52bf0638f6a52eac16ea2269714076b7d","raw":null}}
+{"id":"unit_manifest-00574","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00575","out":{"ok":false,"reason":"writes[0].path: \"logs\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00576","out":{"ok":false,"reason":"writes[1].path: \"a.ts\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00577","out":{"ok":false,"reason":"writes[0].path: \"c.go/Docs\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00578","out":{"ok":false,"reason":"writes[0].path: \"build/Docs/gen\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00579","out":{"ok":true,"writes":[{"path":"nope.ts"},{"path":"src"},{"path":"été/"}],"claims":["\u0000nope.ts","\u0000src"],"prefixes":["\u0000été/"],"sha":"af11f69343c06e4fcc4c07df7f570800b75ec6a611006b55c23f13f64bf43ea1","raw":null}}
+{"id":"unit_manifest-00580","out":{"ok":true,"writes":[{"path":"src/"}],"claims":[],"prefixes":["\u0000src/"],"sha":"3393284b74b45438a1713e7f06729aeb396fca9b7d409e6fdf8682ebeea6a43c","raw":null}}
+{"id":"unit_manifest-00581","out":{"ok":false,"reason":"writes[1].path: \"[id]/out/app\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00582","out":{"ok":true,"writes":[{"path":".gitignore"},{"path":"src/"}],"claims":["\u0000.gitignore"],"prefixes":["\u0000src/"],"sha":"9f36e8933908156ebf8cb1439b008bda457476b89a477a4ffc4039750eec484a","raw":null}}
+{"id":"unit_manifest-00583","out":{"ok":true,"writes":[{"path":"a.ts/a.ts/Docs/"}],"claims":[],"prefixes":["\u0000a.ts/a.ts/Docs/"],"sha":"755f42b253ddf8098ddfdd6c7e8269fc21539c868711f141957bb3012a49d353","raw":null}}
+{"id":"unit_manifest-00584","out":{"ok":false,"reason":"writes[0].path: \"app/c.go\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00585","out":{"ok":true,"writes":[{"path":"l8/"}],"claims":[],"prefixes":["\u0000l8/"],"sha":"c33aae5ef5aff229ee56338d13de8aa5f2e8f9b91ea1b3a430b1e95804b69caa","raw":null}}
+{"id":"unit_manifest-00586","out":{"ok":false,"reason":"writes[2] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00587","out":{"ok":false,"reason":"writes[0].path: \"build/a b/gen/gen/\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00588","out":{"ok":false,"reason":"writes[0].path: \"l3\" contains symlink \"l3\" whose fully resolved target \"/tmp/out\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00589","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00590","out":{"ok":false,"reason":"writes[3] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00591","out":{"ok":true,"writes":[{"path":".gitignore"},{"path":"src/"}],"claims":["\u0000.gitignore"],"prefixes":["\u0000src/"],"sha":"64735d0ffd0dfec3c1e0acdc83d394536198a1af1667bc481622b089f742292a","raw":null}}
+{"id":"unit_manifest-00592","out":{"ok":true,"writes":[{"path":"a b/"}],"claims":[],"prefixes":["\u0000a b/"],"sha":"62ae7413425ad28748ef17c072f31b1aec2197d59ef222875abb090679b45ef9","raw":null}}
+{"id":"unit_manifest-00593","out":{"ok":true,"writes":[{"path":"src/"}],"claims":[],"prefixes":["\u0000src/"],"sha":"3393284b74b45438a1713e7f06729aeb396fca9b7d409e6fdf8682ebeea6a43c","raw":null}}
+{"id":"unit_manifest-00594","out":{"ok":true,"writes":[{"path":"app/été/gen/a b"}],"claims":["\u0000app/été/gen/a b"],"prefixes":[],"sha":"9840524c1cf2f24c1559ef9f0e7740e4802dac168a10119262fcbe24c40b576e","raw":null}}
+{"id":"unit_manifest-00595","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00596","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00597","out":{"ok":true,"writes":[{"path":"Docs/[id]/Docs/a b"}],"claims":["\u0000Docs/[id]/Docs/a b"],"prefixes":[],"sha":"398ae6bb706358636fe67a1916d25f9f72358a014d5eef8e0449dd1e5364db2a","raw":null}}
+{"id":"unit_manifest-00598","out":{"ok":false,"reason":"writes[0].path: \"l2/\" contains symlink \"l2\" whose fully resolved target \"/tmp/out\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00599","out":{"ok":true,"writes":[{"path":"nope.ts/"},{"path":".gitignore/"}],"claims":[],"prefixes":["\u0000.gitignore/","\u0000nope.ts/"],"sha":"a7fe344829ff8f7ac6b65b55e688d64f83d1f50930cd308b79e96e3e86c1f5c4","raw":null}}
+{"id":"unit_manifest-00600","out":{"ok":false,"reason":"writes[0].path: \"logs/logs/[id]\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00601","out":{"ok":false,"reason":"writes[0].path: \"src/lib/logs/\" contains ignored application source \"src/lib/logs/b.py\"","unrecorded":null}}
+{"id":"unit_manifest-00602","out":{"ok":true,"writes":[{"path":"l8"}],"claims":["\u0000l8"],"prefixes":[],"sha":"d8741dc9a584997cc3584dc5d034624a35f6d5c8e70a9166d25481e33493530f","raw":null}}
+{"id":"unit_manifest-00603","out":{"ok":true,"writes":[{"path":"[id]"},{"path":"nope.ts"},{"path":"[id]/a b/"}],"claims":["\u0000[id]","\u0000nope.ts"],"prefixes":["\u0000[id]/a b/"],"sha":"b1abe53c6dbb09f6e95bd71049968e2e1c747aae53fb5d5a82f3b907081fa410","raw":null}}
+{"id":"unit_manifest-00604","out":{"ok":true,"writes":[{"path":".gitignore/"}],"claims":[],"prefixes":["\u0000.gitignore/"],"sha":"1589e8d9b00c59cc2a459530d3e1aa1d30d432bbb6430a21b0db35328259c0e3","raw":null}}
+{"id":"unit_manifest-00605","out":{"ok":true,"writes":[{"path":"l5/"}],"claims":[],"prefixes":["\u0000l5/"],"sha":"3d6003648460c640544dc9d1ef862c23745963804a7bcb5f0bb99b84b5f4bf09","raw":null}}
+{"id":"unit_manifest-00606","out":{"ok":true,"writes":[{"path":"[id]/lib/lib"},{"path":"[id]/lib/lib/"},{"path":".gitignore/"}],"claims":["\u0000[id]/lib/lib"],"prefixes":["\u0000.gitignore/","\u0000[id]/lib/lib/"],"sha":"e2a588583e1cbc500b9c125799d85ca46487cf570de7c78ad95f59c6c43bc6ac","raw":null}}
+{"id":"unit_manifest-00607","out":{"ok":true,"writes":[{"path":"Docs/app/logs/a b"}],"claims":["\u0000Docs/app/logs/a b"],"prefixes":[],"sha":"c95af7f0cfa6c9a5fc85d9fca2b94d31b24810acf20fa1c8ffe76a55d65b4ce8","raw":null}}
+{"id":"unit_manifest-00608","out":{"ok":false,"reason":"writes[1].path: \"build\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00609","out":{"ok":true,"writes":[{"path":"été/c.go"},{"path":".gitignore/"}],"claims":["\u0000été/c.go"],"prefixes":["\u0000.gitignore/"],"sha":"85f71c3800067e4d3f7db486f5d9dda87d826c18e90668af01c3c5dd689230cc","raw":null}}
+{"id":"unit_manifest-00610","out":{"ok":false,"reason":"writes[1].path: \"src\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00611","out":{"ok":false,"reason":"writes[1].path: \"logs/lib/a b\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00612","out":{"ok":false,"reason":"writes[0].path: \"l6/\" contains symlink \"l6\" whose fully resolved target \"nope\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00613","out":{"ok":true,"writes":[{"path":"app"},{"path":"app/"},{"path":".gitignore/"}],"claims":["\u0000app"],"prefixes":["\u0000.gitignore/","\u0000app/"],"sha":"4aadb6b5450c36d3a9a072538ebbb6d1c88180948c597da3da3096c9a0f99612","raw":null}}
+{"id":"unit_manifest-00614","out":{"ok":true,"writes":[{"path":"logs/b.py/a b"},{"path":"nope.ts"},{"path":"[id]/été/b.py"}],"claims":["\u0000[id]/été/b.py","\u0000logs/b.py/a b","\u0000nope.ts"],"prefixes":[],"sha":"ee440f32812adc5c82327b35d39463264cf88b2291962a1e96c94de920bd27a8","raw":null}}
+{"id":"unit_manifest-00615","out":{"ok":true,"writes":[{"path":"l8"}],"claims":["\u0000l8"],"prefixes":[],"sha":"d8741dc9a584997cc3584dc5d034624a35f6d5c8e70a9166d25481e33493530f","raw":null}}
+{"id":"unit_manifest-00616","out":{"ok":true,"writes":[{"path":"src/"},{"path":"nope.ts"},{"path":"lib/x"},{"path":"b.py/x/logs/été/"}],"claims":["\u0000lib/x","\u0000nope.ts"],"prefixes":["\u0000b.py/x/logs/été/","\u0000src/"],"sha":"52b67a1f3d330abb1b85ef89171fe36e86fea12474da5ef998fd244225238da6","raw":null}}
+{"id":"unit_manifest-00617","out":{"ok":false,"reason":"writes[2].path: \"logs/[id]\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00618","out":{"ok":true,"writes":[{"path":"out/[id]/logs"},{"path":"build"},{"path":"src/"},{"path":"out/[id]/logs/"}],"claims":["\u0000build","\u0000out/[id]/logs"],"prefixes":["\u0000out/[id]/logs/","\u0000src/"],"sha":"ee5d5f43e9dd53407bf9a087973f07c587af6d57a2a298f08d98fa7a5a907aa7","raw":null}}
+{"id":"unit_manifest-00619","out":{"ok":true,"writes":[{"path":"c.go/lib/c.go/a b/"}],"claims":[],"prefixes":["\u0000c.go/lib/c.go/a b/"],"sha":"39379301f6eecb66f35fb0ad79e7d60e12e9b97d8d55fbfb76fa40ee38fdd1b2","raw":null}}
+{"id":"unit_manifest-00620","out":{"ok":true,"writes":[{"path":"Docs/x"},{"path":"nope.ts"},{"path":"l6"}],"claims":["\u0000Docs/x","\u0000l6","\u0000nope.ts"],"prefixes":[],"sha":"57d373d7b0234a1144b8eea97893d7dbc36f8bcb825b984736573740805fd94a","raw":null}}
+{"id":"unit_manifest-00621","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00622","out":{"ok":true,"writes":[{"path":".gitignore/"},{"path":"[id]/"},{"path":"src/"},{"path":"app/gen/a.ts/"},{"path":"l8"}],"claims":["\u0000l8"],"prefixes":["\u0000.gitignore/","\u0000[id]/","\u0000app/gen/a.ts/","\u0000src/"],"sha":"b6af083e4b117461615e2145a7d3fabbb4cdc095c18805a0411a063e765a3108","raw":null}}
+{"id":"unit_manifest-00623","out":{"ok":false,"reason":"writes[0].path: \"logs/out\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00624","out":{"ok":true,"writes":[{"path":".gitignore"},{"path":"nope.ts"}],"claims":["\u0000.gitignore","\u0000nope.ts"],"prefixes":[],"sha":"1015aa0daa56d47b45b4f06a93cfc8a98d49f31c95c867707ea95cc66e97f28b","raw":null}}
+{"id":"unit_manifest-00625","out":{"ok":true,"writes":[{"path":"l0"}],"claims":["\u0000l0"],"prefixes":[],"sha":"f753179e61be84aee99af34cb12cc4f67f28dfeef2fb9878cf5cf4a5312a3ae3","raw":null}}
+{"id":"unit_manifest-00626","out":{"ok":true,"writes":[{"path":"l7/"}],"claims":[],"prefixes":["\u0000l7/"],"sha":"d5ee1d80a1702cb7f46966ca2c7a1d97884f88d15a159b0e9eb55a3b036887ce","raw":null}}
+{"id":"unit_manifest-00627","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00628","out":{"ok":false,"reason":"writes[1].path: \"l8/\" contains symlink \"l8\" whose fully resolved target \"nope\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00629","out":{"ok":true,"writes":[{"path":"src/"},{"path":"x/app/"}],"claims":[],"prefixes":["\u0000src/","\u0000x/app/"],"sha":"856926ee14e721fce444db51698a45bea2ef897d0de9ebe5eb18ad199039540b","raw":null}}
+{"id":"unit_manifest-00630","out":{"ok":false,"reason":"writes[0].path: \"gen/\" contains ignored application source \"gen/lib\"","unrecorded":null}}
+{"id":"unit_manifest-00631","out":{"ok":false,"reason":"writes[3].path: \"l9/\" contains symlink \"l9\" whose fully resolved target \"nope\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00632","out":{"ok":false,"reason":"writes[0].path: \"out/été\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00633","out":{"ok":true,"writes":[{"path":"out/x/app/"}],"claims":[],"prefixes":["\u0000out/x/app/"],"sha":"307059d7f60ebc3a64697fa46f8ddcfa90e1b6f53b12049e02d209a76771ce3d","raw":null}}
+{"id":"unit_manifest-00634","out":{"ok":true,"writes":[{"path":"nope.ts"}],"claims":["\u0000nope.ts"],"prefixes":[],"sha":"c2dfc8510b9cdaf902fc42eb73894914041a3a6cef03d89d101c004fd3ac7369","raw":null}}
+{"id":"unit_manifest-00635","out":{"ok":true,"writes":[{"path":"src/"}],"claims":[],"prefixes":["\u0000src/"],"sha":"3393284b74b45438a1713e7f06729aeb396fca9b7d409e6fdf8682ebeea6a43c","raw":null}}
+{"id":"unit_manifest-00636","out":{"ok":false,"reason":"writes[0].path: \"src/\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00637","out":{"ok":false,"reason":"writes[0].path: \"build/gen/build/a b\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00638","out":{"ok":false,"reason":"writes[3] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00639","out":{"ok":false,"reason":"writes[0].path: \"a b/lib/été/gen/\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00640","out":{"ok":false,"reason":"writes[1].path: \"gen/app/logs/\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00641","out":{"ok":true,"writes":[{"path":"x/"},{"path":"lib/"},{"path":"x"}],"claims":["\u0000x"],"prefixes":["\u0000lib/","\u0000x/"],"sha":"a515d667ffc43cf2ab942b57525f2269b0595b1277b888a8e5ea695dd9ada425","raw":null}}
+{"id":"unit_manifest-00642","out":{"ok":false,"reason":"writes[1] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00643","out":{"ok":true,"writes":[{"path":"l8"}],"claims":["\u0000l8"],"prefixes":[],"sha":"d8741dc9a584997cc3584dc5d034624a35f6d5c8e70a9166d25481e33493530f","raw":null}}
+{"id":"unit_manifest-00644","out":{"ok":true,"writes":[{"path":"src/"},{"path":"l1/"}],"claims":[],"prefixes":["\u0000l1/","\u0000src/"],"sha":"dcea7770c8e00d50e0ea94255ffb19b2b4cc83d9e0d0c8264f96b89932c217af","raw":null}}
+{"id":"unit_manifest-00645","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00646","out":{"ok":false,"reason":"writes[0].path: \"l5\" contains symlink \"l5\" whose fully resolved target \"/tmp/out\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00647","out":{"ok":true,"writes":[{"path":"build/gen/"},{"path":"out/x/src/"}],"claims":[],"prefixes":["\u0000build/gen/","\u0000out/x/src/"],"sha":"4a405e677830f079f5996136f1b8da72826fbdbd22d9ea2a7c6a5f9f295fa3ae","raw":null}}
+{"id":"unit_manifest-00648","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00649","out":{"ok":true,"writes":[{"path":"src/"}],"claims":[],"prefixes":["\u0000src/"],"sha":"6bc777f1d59f1b5827226579b43af62fc9e32a8d04dd23f87a7116275c3346c5","raw":null}}
+{"id":"unit_manifest-00650","out":{"ok":true,"writes":[{"path":"l9"}],"claims":["\u0000l9"],"prefixes":[],"sha":"de416426b689271106a0ce5b7b450f287d59d310eb56a4125c35e6f6c894c441","raw":null}}
+{"id":"unit_manifest-00651","out":{"ok":true,"writes":[{"path":"logs/src/"},{"path":"l4"},{"path":"logs/src/c.go"},{"path":"b.py/a b/gen"},{"path":"nope.ts/"}],"claims":["\u0000b.py/a b/gen","\u0000l4","\u0000logs/src/c.go"],"prefixes":["\u0000logs/src/","\u0000nope.ts/"],"sha":"1246c9a1f69ba5fb0939c6e6a46917e50b2be9f0e0313c423a6d8652e6648605","raw":null}}
+{"id":"unit_manifest-00652","out":{"ok":false,"reason":"writes[0].path: \"c.go\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00653","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00654","out":{"ok":false,"reason":"writes[2] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00655","out":{"ok":false,"reason":"writes[0].path: \"logs/a b/b.py\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00656","out":{"ok":false,"reason":"writes[0].path: \"l5\" contains symlink \"l5\" whose fully resolved target \"nope\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00657","out":{"ok":false,"reason":"writes[1] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00658","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00659","out":{"ok":false,"reason":"writes[1] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00660","out":{"ok":true,"writes":[{"path":"x"}],"claims":["\u0000x"],"prefixes":[],"sha":"a4dea574daa5fc77ae74e59aa57d7f6c3cb3690f427c0458c38bf1e98118b673","raw":null}}
+{"id":"unit_manifest-00661","out":{"ok":true,"writes":[{"path":"out/a b"},{"path":".gitignore"}],"claims":["\u0000.gitignore","\u0000out/a b"],"prefixes":[],"sha":"d6904a563eac2767d90dcf93aa461fc4f099516530cbeb46110489f65b3d2e12","raw":null}}
+{"id":"unit_manifest-00662","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00663","out":{"ok":false,"reason":"writes[0].path: \"a b/gen/a b\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00664","out":{"ok":false,"reason":"writes[1].path: \"c.go/c.go\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00665","out":{"ok":true,"writes":[{"path":"l8"},{"path":"out/x"}],"claims":["\u0000l8","\u0000out/x"],"prefixes":[],"sha":"5aa964330d900490cea050d2b5c2582ddcef6043a8d64215ae3af07631975095","raw":null}}
+{"id":"unit_manifest-00666","out":{"ok":false,"reason":"writes[2].path: \"b.py/lib\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00667","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00668","out":{"ok":false,"reason":"writes[0].path: \"l8/\" contains symlink \"l8\" whose fully resolved target \"nope\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00669","out":{"ok":true,"writes":[{"path":"[id]/a b/[id]"},{"path":"l9/"}],"claims":["\u0000[id]/a b/[id]"],"prefixes":["\u0000l9/"],"sha":"89c17cdc3f6b18796d08f2cda627b93cfb9e890806acaa21b22e50c118aa586f","raw":null}}
+{"id":"unit_manifest-00670","out":{"ok":false,"reason":"writes[1].path: \"gen\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00671","out":{"ok":true,"writes":[{"path":"été"},{"path":"l4"}],"claims":["\u0000l4","\u0000été"],"prefixes":[],"sha":"6e911a1b884e1eac474219d6315f2974220e3f1bb7a5c6fe41409db232215159","raw":null}}
+{"id":"unit_manifest-00672","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00673","out":{"ok":true,"writes":[{"path":"logs/b.py/app/build"},{"path":"l2"}],"claims":["\u0000l2","\u0000logs/b.py/app/build"],"prefixes":[],"sha":"5428c6b6d9534936d2195b812045c0e4c46ac30bead7c7b722c036ec3d787be9","raw":null}}
+{"id":"unit_manifest-00674","out":{"ok":false,"reason":"writes[2].path: \"build/c.go\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00675","out":{"ok":false,"reason":"writes[1].path: \"l5\" contains symlink \"l5\" whose fully resolved target \"/tmp/out\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00676","out":{"ok":true,"writes":[{"path":"a b/"},{"path":"src/"},{"path":"a b"}],"claims":["\u0000a b"],"prefixes":["\u0000a b/","\u0000src/"],"sha":"31801610ae6ea1efa4509b707d8493af5bc850e95fa885b840d9b0fba8203032","raw":null}}
+{"id":"unit_manifest-00677","out":{"ok":false,"reason":"writes[0].path: \"app\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00678","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00679","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00680","out":{"ok":true,"writes":[{"path":"l8/"}],"claims":[],"prefixes":["\u0000l8/"],"sha":"c33aae5ef5aff229ee56338d13de8aa5f2e8f9b91ea1b3a430b1e95804b69caa","raw":null}}
+{"id":"unit_manifest-00681","out":{"ok":false,"reason":"writes[0].path: \"l8\" contains symlink \"l8\" whose fully resolved target is not bindable: \"Docs/été/gen\" is ignored by Git and cannot be source-review evidence. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00682","out":{"ok":true,"writes":[{"path":"a.ts/c.go/Docs/app/"}],"claims":[],"prefixes":["\u0000a.ts/c.go/Docs/app/"],"sha":"617d45645fe2aafe727c3859d802010232e34d191f163bf477b0e55b77fadfd1","raw":null}}
+{"id":"unit_manifest-00683","out":{"ok":true,"writes":[{"path":"src/"}],"claims":[],"prefixes":["\u0000src/"],"sha":"3393284b74b45438a1713e7f06729aeb396fca9b7d409e6fdf8682ebeea6a43c","raw":null}}
+{"id":"unit_manifest-00684","out":{"ok":false,"reason":"writes[0].path: \"a b\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00685","out":{"ok":false,"reason":"writes[0].path: \"out/Docs\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00686","out":{"ok":true,"writes":[{"path":"a.ts/lib/c.go/b.py/"}],"claims":[],"prefixes":["\u0000a.ts/lib/c.go/b.py/"],"sha":"1c0ffed7f7d43e640ea1dbc8308c71d29e3931efa3a1911daa98a1d55a06608c","raw":null}}
+{"id":"unit_manifest-00687","out":{"ok":false,"reason":"writes[1].path: \"[id]/logs\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00688","out":{"ok":false,"reason":"writes[2].path: \"l3\" contains symlink \"l3\" whose fully resolved target \"/tmp/out\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00689","out":{"ok":false,"reason":"writes[2] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00690","out":{"ok":false,"reason":"writes[1] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00691","out":{"ok":false,"reason":"writes[0].path: \"b.py\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00692","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00693","out":{"ok":true,"writes":[{"path":"x/"},{"path":"a.ts"},{"path":"src/"},{"path":"[id]/x/build/"}],"claims":["\u0000a.ts"],"prefixes":["\u0000[id]/x/build/","\u0000src/","\u0000x/"],"sha":"d447577c368b3f177c4ef2a8bc89e4c58b0aacadbdb6c10f9396b0535f8d949a","raw":null}}
+{"id":"unit_manifest-00694","out":{"ok":false,"reason":"writes[4] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00695","out":{"ok":false,"reason":"writes[0].path: \"gen/été/src/build\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00696","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00697","out":{"ok":false,"reason":"writes[2] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00698","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00699","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00700","out":{"ok":false,"reason":"writes[1].path: \"été/[id]/logs\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00701","out":{"ok":true,"writes":[{"path":"src/"},{"path":"c.go/logs/lib"},{"path":"Docs/"},{"path":"l7/"},{"path":"c.go/logs/lib/"}],"claims":["\u0000c.go/logs/lib"],"prefixes":["\u0000Docs/","\u0000c.go/logs/lib/","\u0000l7/","\u0000src/"],"sha":"ecb84fda608739d13964bdb43352695210d09ecfa5f5c262716264deb79411e9","raw":null}}
+{"id":"unit_manifest-00702","out":{"ok":false,"reason":"writes[3].path: \"l8\" contains symlink \"l8\" whose fully resolved target \"/tmp/out\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00703","out":{"ok":true,"writes":[{"path":".gitignore"},{"path":"l4/"},{"path":"nope.ts"}],"claims":["\u0000.gitignore","\u0000nope.ts"],"prefixes":["\u0000l4/"],"sha":"aed27e9446e4f139963fe47ff75745a4d049f706ab4e70ca4cf903f52ddd2954","raw":null}}
+{"id":"unit_manifest-00704","out":{"ok":false,"reason":"writes[1].path: \"gen/Docs/c.go\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00705","out":{"ok":false,"reason":"writes[0].path: \"[id]/x/été\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00706","out":{"ok":true,"writes":[{"path":"nope.ts/"}],"claims":[],"prefixes":["\u0000nope.ts/"],"sha":"b4324478708627f522db7ace547742b560c54ea4b4442ca8849d4be13f1285ba","raw":null}}
+{"id":"unit_manifest-00707","out":{"ok":false,"reason":"writes[2] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00708","out":{"ok":true,"writes":[{"path":"build"}],"claims":["\u0000build"],"prefixes":[],"sha":"386bfb58c432d2cdee6f62204cf96e71ef756b4c6a971b8cf17da48f76d4a096","raw":null}}
+{"id":"unit_manifest-00709","out":{"ok":true,"writes":[{"path":"app/lib/[id]/logs"},{"path":"src/"}],"claims":["\u0000app/lib/[id]/logs"],"prefixes":["\u0000src/"],"sha":"18dc92b121712a9924356be0d97e7dbc3e72e5c7eed257f8bda35d4fc7e9e9e1","raw":null}}
+{"id":"unit_manifest-00710","out":{"ok":false,"reason":"writes[3] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00711","out":{"ok":true,"writes":[{"path":"x"},{"path":"x/out"},{"path":"c.go/été/app"},{"path":"x/src"}],"claims":["\u0000c.go/été/app","\u0000x","\u0000x/out","\u0000x/src"],"prefixes":[],"sha":"463d35305fc59ce3c7eb6415b90cf036ca5ab776a48735da59593bf0cac9a3db","raw":null}}
+{"id":"unit_manifest-00712","out":{"ok":true,"writes":[{"path":"l3"}],"claims":["\u0000l3"],"prefixes":[],"sha":"58f9100f3b59e6f58ef6786318f4cad3fb989b3b06b83862af3b642445c897ad","raw":null}}
+{"id":"unit_manifest-00713","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00714","out":{"ok":true,"writes":[{"path":"src/app/lib"}],"claims":["\u0000src/app/lib"],"prefixes":[],"sha":"a08160b65aec25aadc0543c9b1e4713d4d9e9bc20db34bcfd3b913be77269f43","raw":null}}
+{"id":"unit_manifest-00715","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00716","out":{"ok":false,"reason":"writes[2] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00717","out":{"ok":false,"reason":"writes[1].path: \"a b/b.py\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00718","out":{"ok":true,"writes":[{"path":"build/été/Docs/"},{"path":"nope.ts/"},{"path":"l0"},{"path":"build/été/Docs/Docs"}],"claims":["\u0000build/été/Docs/Docs","\u0000l0"],"prefixes":["\u0000build/été/Docs/","\u0000nope.ts/"],"sha":"7e1f77f714b9733069326ff1f5211e2ffd2f81b6de9cd3b2589da5d419ae3b36","raw":null}}
+{"id":"unit_manifest-00719","out":{"ok":false,"reason":"writes[0].path: \"[id]/Docs/c.go\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00720","out":{"ok":true,"writes":[{"path":"l2/"},{"path":"logs/gen/x/x"},{"path":".gitignore"},{"path":"nope.ts"}],"claims":["\u0000.gitignore","\u0000logs/gen/x/x","\u0000nope.ts"],"prefixes":["\u0000l2/"],"sha":"6649e724faf7f0227b884d094cdf4169e61f2bf87837847e96b7efba31dc8eee","raw":null}}
+{"id":"unit_manifest-00721","out":{"ok":true,"writes":[{"path":"src/"},{"path":"a b/src/[id]/"}],"claims":[],"prefixes":["\u0000a b/src/[id]/","\u0000src/"],"sha":"2b6f933ab6183fd4ed0f0e0b65ca50f7f7e0f3bf0870b4e75a6688bd4afd5f2e","raw":null}}
+{"id":"unit_manifest-00722","out":{"ok":true,"writes":[{"path":"gen/"},{"path":"src/"}],"claims":[],"prefixes":["\u0000gen/","\u0000src/"],"sha":"adb43e8d1b8b46beb2374b5dfb2bab5a31853320c60ee17cb251257fdfff5a03","raw":null}}
+{"id":"unit_manifest-00723","out":{"ok":true,"writes":[{"path":"été/a.ts/gen"},{"path":"src/"}],"claims":["\u0000été/a.ts/gen"],"prefixes":["\u0000src/"],"sha":"c29a43108c17febd17e64f500a14be1d1c57a53368f6c3cc0fe4874e4715659c","raw":null}}
+{"id":"unit_manifest-00724","out":{"ok":true,"writes":[{"path":"src/"}],"claims":[],"prefixes":["\u0000src/"],"sha":"6bc777f1d59f1b5827226579b43af62fc9e32a8d04dd23f87a7116275c3346c5","raw":null}}
+{"id":"unit_manifest-00725","out":{"ok":false,"reason":"writes[1].path: \"l1\" contains symlink \"l1\" whose fully resolved target \"nope\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00726","out":{"ok":false,"reason":"writes[1] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00727","out":{"ok":true,"writes":[{"path":"out"},{"path":"src/"},{"path":"nope.ts"}],"claims":["\u0000nope.ts","\u0000out"],"prefixes":["\u0000src/"],"sha":"473b540a199bf4514d976e1429a124c1494349a8e3294e5f5342ba39d943ba40","raw":null}}
+{"id":"unit_manifest-00728","out":{"ok":false,"reason":"writes[1] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00729","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00730","out":{"ok":true,"writes":[{"path":"src/"},{"path":".gitignore"},{"path":"b.py"}],"claims":["\u0000.gitignore","\u0000b.py"],"prefixes":["\u0000src/"],"sha":"211789ceb6307d19649f2b68724e6e65a6e5a61e04d6be4ac4b4c2c7a8a4f167","raw":null}}
+{"id":"unit_manifest-00731","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00732","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00733","out":{"ok":true,"writes":[{"path":"app/été/"},{"path":"gen/"},{"path":"lib/été"},{"path":"lib/été/"}],"claims":["\u0000lib/été"],"prefixes":["\u0000app/été/","\u0000gen/","\u0000lib/été/"],"sha":"e54c912444ee60e9c228c5671cdd989633e88f63601c6b3788de456b7d80a2a6","raw":null}}
+{"id":"unit_manifest-00734","out":{"ok":true,"writes":[{"path":"nope.ts"}],"claims":["\u0000nope.ts"],"prefixes":[],"sha":"c2dfc8510b9cdaf902fc42eb73894914041a3a6cef03d89d101c004fd3ac7369","raw":null}}
+{"id":"unit_manifest-00735","out":{"ok":false,"reason":"writes[0].path: \"a b\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00736","out":{"ok":true,"writes":[{"path":"src/"},{"path":"nope.ts"},{"path":"été/"}],"claims":["\u0000nope.ts"],"prefixes":["\u0000src/","\u0000été/"],"sha":"124f88c8a849c81e9461b2d95b03500b9880ec2c807df3a66bd56168d1876c30","raw":null}}
+{"id":"unit_manifest-00737","out":{"ok":true,"writes":[{"path":"gen/a b/x/été"},{"path":"a b/src/"},{"path":"out/b.py"}],"claims":["\u0000gen/a b/x/été","\u0000out/b.py"],"prefixes":["\u0000a b/src/"],"sha":"1e628b2c0de8dcdf11bb9dd832dff8533597fd1a02683369a667a4b80ca4822e","raw":null}}
+{"id":"unit_manifest-00738","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00739","out":{"ok":false,"reason":"writes[0].path: \"x/app/[id]\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00740","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00741","out":{"ok":false,"reason":"writes[1].path: \"a.ts/c.go\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00742","out":{"ok":true,"writes":[{"path":"out/a b/"},{"path":"out/a b"},{"path":"nope.ts/"},{"path":"out/a b/build"}],"claims":["\u0000out/a b","\u0000out/a b/build"],"prefixes":["\u0000nope.ts/","\u0000out/a b/"],"sha":"68f9a9e0c626a5316ebf2c740fde57f3fd2f465d923b9b7db92b320040379dfb","raw":null}}
+{"id":"unit_manifest-00743","out":{"ok":false,"reason":"writes[0].path: \"gen/app\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00744","out":{"ok":false,"reason":"writes[0].path: \"a b\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00745","out":{"ok":false,"reason":"writes[2] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00746","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00747","out":{"ok":false,"reason":"writes[0].path: \"gen/a b/src\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00748","out":{"ok":true,"writes":[{"path":"nope.ts/"}],"claims":[],"prefixes":["\u0000nope.ts/"],"sha":"5f0316fc610ad0443f87a44461bba40e72b904c3828dd4fac961696d3d7e8fdc","raw":null}}
+{"id":"unit_manifest-00749","out":{"ok":true,"writes":[{"path":"src/"},{"path":"out/src"}],"claims":["\u0000out/src"],"prefixes":["\u0000src/"],"sha":"5c58daf8afe0a908aa4c29831154cf694deac5cbafd116ec2800bd20f2440f9d","raw":null}}
+{"id":"unit_manifest-00750","out":{"ok":false,"reason":"writes[2].path: \"logs\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00751","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00752","out":{"ok":false,"reason":"writes[0].path: \"build/été/Docs\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00753","out":{"ok":false,"reason":"writes[1].path: \"c.go/b.py\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00754","out":{"ok":false,"reason":"writes[0].path: \"été/c.go\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00755","out":{"ok":false,"reason":"writes[0].path: \"logs/app\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00756","out":{"ok":true,"writes":[{"path":"gen"},{"path":"x/a.ts/src"}],"claims":["\u0000gen","\u0000x/a.ts/src"],"prefixes":[],"sha":"f0e5e9b6d7dc846fb5675f8f605813153676c6cff8054c9de0b01f964d07af2d","raw":null}}
+{"id":"unit_manifest-00757","out":{"ok":false,"reason":"writes[1].path: \"a.ts/x/Docs\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00758","out":{"ok":true,"writes":[{"path":"app/gen/Docs"},{"path":".gitignore"}],"claims":["\u0000.gitignore","\u0000app/gen/Docs"],"prefixes":[],"sha":"06bdc02ee185c069ce25b113d533d2bbcc97cc4781d433e56f5b7a3179c5d66d","raw":null}}
+{"id":"unit_manifest-00759","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00760","out":{"ok":true,"writes":[{"path":"a.ts/c.go/build/"},{"path":"a.ts/c.go/build/app/"},{"path":"logs/lib/app"},{"path":"src/"}],"claims":["\u0000logs/lib/app"],"prefixes":["\u0000a.ts/c.go/build/","\u0000a.ts/c.go/build/app/","\u0000src/"],"sha":"106b402a17b24fbe32c482170224fd405e7e2a5044e1c534d426998478d24b53","raw":null}}
+{"id":"unit_manifest-00761","out":{"ok":true,"writes":[{"path":"app/a.ts"}],"claims":["\u0000app/a.ts"],"prefixes":[],"sha":"6073a6a7785be8c2264a620e17c45077238981e0ada9871887d71577e4a5f9d0","raw":null}}
+{"id":"unit_manifest-00762","out":{"ok":true,"writes":[{"path":"app/src/out/"},{"path":"l9/"}],"claims":[],"prefixes":["\u0000app/src/out/","\u0000l9/"],"sha":"5ee0b860c6d48731ef981afd1abbd23726a3aad9c65662dfa68e304f1648dc2b","raw":null}}
+{"id":"unit_manifest-00763","out":{"ok":false,"reason":"writes[3].path: \"l4/\" contains symlink \"l4\" whose fully resolved target \"/tmp/out\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00764","out":{"ok":true,"writes":[{"path":".gitignore/"},{"path":"src/"}],"claims":[],"prefixes":["\u0000.gitignore/","\u0000src/"],"sha":"e78b94c467c14351e22cf738775817bb3c3d22a4ca7444306e076d0c472b3f4d","raw":null}}
+{"id":"unit_manifest-00765","out":{"ok":true,"writes":[{"path":"nope.ts/"},{"path":"out/logs/lib/gen/"}],"claims":[],"prefixes":["\u0000nope.ts/","\u0000out/logs/lib/gen/"],"sha":"1673fd2dba307212cfe3c065a3850aafb232fc76c28d882558f50ee6cd3672da","raw":null}}
+{"id":"unit_manifest-00766","out":{"ok":false,"reason":"writes[0].path: \"build/logs\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00767","out":{"ok":false,"reason":"writes[0].path: \"x/lib/gen\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00768","out":{"ok":true,"writes":[{"path":"out"},{"path":"c.go/été/b.py/b.py"},{"path":"Docs/src/été/"},{"path":"Docs/src"}],"claims":["\u0000Docs/src","\u0000c.go/été/b.py/b.py","\u0000out"],"prefixes":["\u0000Docs/src/été/"],"sha":"a47d88e37602a4d000bb71d5a4c620feea9ef5cc162448e5ca98f0a25343e105","raw":null}}
+{"id":"unit_manifest-00769","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00770","out":{"ok":false,"reason":"writes[1].path: \"lib/gen/src\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00771","out":{"ok":true,"writes":[{"path":"Docs/lib/"}],"claims":[],"prefixes":["\u0000Docs/lib/"],"sha":"615ae8af0c85daba23245ea1eb0b18e9ba75d80d9df380e163611ccc9b927c39","raw":null}}
+{"id":"unit_manifest-00772","out":{"ok":false,"reason":"writes[0].path: \"l5\" contains symlink \"l5\" whose fully resolved target \"nope\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00773","out":{"ok":true,"writes":[{"path":"gen/a b"}],"claims":["\u0000gen/a b"],"prefixes":[],"sha":"eebd4f46b51d3f39e968b3f7ce03c0fcfe8f64ea4de8ccec9663bd04837a4b53","raw":null}}
+{"id":"unit_manifest-00774","out":{"ok":true,"writes":[{"path":"out/b.py"},{"path":"l9"},{"path":"out/b.py/"},{"path":"src"}],"claims":["\u0000l9","\u0000out/b.py","\u0000src"],"prefixes":["\u0000out/b.py/"],"sha":"9ae69469ac622b214fc41a16b0f3da6683a68badddad35ef3710e069429a9077","raw":null}}
+{"id":"unit_manifest-00775","out":{"ok":false,"reason":"writes[0].path: \"a.ts\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00776","out":{"ok":false,"reason":"writes[1].path: \"logs/c.go\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00777","out":{"ok":false,"reason":"writes[0].path: \"l2/\" contains symlink \"l2\" whose fully resolved target \"nope\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00778","out":{"ok":false,"reason":"writes[2] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00779","out":{"ok":true,"writes":[{"path":"src/"},{"path":"été/lib/"}],"claims":[],"prefixes":["\u0000src/","\u0000été/lib/"],"sha":"00ce284772117e82e4a242d4497c2cc09b76fa4e1b73dbd899f61e0a77c30bf9","raw":null}}
+{"id":"unit_manifest-00780","out":{"ok":false,"reason":"writes[0].path: \"été/a b/build\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00781","out":{"ok":false,"reason":"writes[1] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00782","out":{"ok":false,"reason":"writes[2].path: \"src/Docs/app\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00783","out":{"ok":true,"writes":[{"path":"lib/src/"},{"path":"l2/"}],"claims":[],"prefixes":["\u0000l2/","\u0000lib/src/"],"sha":"e5c7356a3a58092f22807cfdc649e28019640c1236483b7276c7eaa288efa332","raw":null}}
+{"id":"unit_manifest-00784","out":{"ok":false,"reason":"writes[0].path: \"l0\" contains symlink \"l0\" whose fully resolved target is not bindable: \"logs/build/src/lib\" is ignored by Git and cannot be source-review evidence. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00785","out":{"ok":true,"writes":[{"path":"a.ts/src"}],"claims":["\u0000a.ts/src"],"prefixes":[],"sha":"2e99043b33085d45065b142597d1fe49beeaea275134144b396bfe5edf96b00f","raw":null}}
+{"id":"unit_manifest-00786","out":{"ok":true,"writes":[{"path":"l9"}],"claims":["\u0000l9"],"prefixes":[],"sha":"de416426b689271106a0ce5b7b450f287d59d310eb56a4125c35e6f6c894c441","raw":null}}
+{"id":"unit_manifest-00787","out":{"ok":false,"reason":"writes[4].path: \"a.ts/Docs/b.py\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00788","out":{"ok":true,"writes":[{"path":"src/"},{"path":"out/gen/b.py/lib/"},{"path":"out/gen/b.py"}],"claims":["\u0000out/gen/b.py"],"prefixes":["\u0000out/gen/b.py/lib/","\u0000src/"],"sha":"3e95bff184baceaf056d8c95c88f235bf6a1092bbd96fd2b6135c0c3f70389ed","raw":null}}
+{"id":"unit_manifest-00789","out":{"ok":true,"writes":[{"path":"app/Docs/"},{"path":"a b/"},{"path":"logs/c.go/out/"}],"claims":[],"prefixes":["\u0000a b/","\u0000app/Docs/","\u0000logs/c.go/out/"],"sha":"40d27886d860269a17b62a9560bb40cb4da233ebdf6bbe161075694362f56e92","raw":null}}
+{"id":"unit_manifest-00790","out":{"ok":false,"reason":"writes[1].path: \"c.go/out/gen\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00791","out":{"ok":true,"writes":[{"path":"a b/"}],"claims":[],"prefixes":["\u0000a b/"],"sha":"d176c41a200e0ef6559236b5527cf993b15a175c1c39f2ce5bacfe86bcba701d","raw":null}}
+{"id":"unit_manifest-00792","out":{"ok":false,"reason":"writes[0].path: \"src/x/b.py\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00793","out":{"ok":true,"writes":[{"path":"a b/été/[id]/src"}],"claims":["\u0000a b/été/[id]/src"],"prefixes":[],"sha":"85e5f7f42088b256501fb0727a0f7f736d6d532d60a5b7b9c2b1d72f76eb0b57","raw":null}}
+{"id":"unit_manifest-00794","out":{"ok":false,"reason":"writes[0].path: \"a b/b.py/logs\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00795","out":{"ok":true,"writes":[{"path":"app/"}],"claims":[],"prefixes":["\u0000app/"],"sha":"469e7d38c0b0580bc3a877528d8e37a75dcdb6306baf2a43b8dba9cbf02bb078","raw":null}}
+{"id":"unit_manifest-00796","out":{"ok":true,"writes":[{"path":"src/"},{"path":"l4/"},{"path":"a.ts/src/a b/"},{"path":"lib/"},{"path":"a b"}],"claims":["\u0000a b"],"prefixes":["\u0000a.ts/src/a b/","\u0000l4/","\u0000lib/","\u0000src/"],"sha":"ff2de57504783abaa0dce4dc34596b7e429170e57e609b5a846119774696c1ea","raw":null}}
+{"id":"unit_manifest-00797","out":{"ok":true,"writes":[{"path":"src/"},{"path":"nope.ts"}],"claims":["\u0000nope.ts"],"prefixes":["\u0000src/"],"sha":"0333a57bb23cdd86aca487a3cbe70984e3f383613f110186b5a33fe817dc8ac0","raw":null}}
+{"id":"unit_manifest-00798","out":{"ok":false,"reason":"writes[0].path: \"app/c.go/a.ts\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00799","out":{"ok":false,"reason":"writes[2] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00800","out":{"ok":true,"writes":[{"path":"x/été/gen/"},{"path":".gitignore/"},{"path":"Docs/logs/[id]/été/"},{"path":".gitignore"}],"claims":["\u0000.gitignore"],"prefixes":["\u0000.gitignore/","\u0000Docs/logs/[id]/été/","\u0000x/été/gen/"],"sha":"9e3305a98d6cc4235be0b1621c86aa5420dcd044cb31f0ea0586a275940e60af","raw":null}}
+{"id":"unit_manifest-00801","out":{"ok":false,"reason":"writes[0].path: \"l9\" contains symlink \"l9\" whose fully resolved target is not bindable: \"a b/a b/x/b.py\" is ignored by Git and cannot be source-review evidence. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00802","out":{"ok":false,"reason":"writes[0].path: \"src\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00803","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00804","out":{"ok":true,"writes":[{"path":"[id]"},{"path":"b.py/"},{"path":"l9/"}],"claims":["\u0000[id]"],"prefixes":["\u0000b.py/","\u0000l9/"],"sha":"27a48775adf7c77377ec865b69bf0fcf5f3559824c717f383b9b9b46b1606de7","raw":null}}
+{"id":"unit_manifest-00805","out":{"ok":true,"writes":[{"path":"src/été/a.ts/gen/"}],"claims":[],"prefixes":["\u0000src/été/a.ts/gen/"],"sha":"66209e8b205ec0a613b1c0c147514f25d39a14d4037307af24bbd8d2097b1c37","raw":null}}
+{"id":"unit_manifest-00806","out":{"ok":false,"reason":"writes[1] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00807","out":{"ok":true,"writes":[{"path":"logs/[id]/[id]"}],"claims":["\u0000logs/[id]/[id]"],"prefixes":[],"sha":"489db17a111842288061ce35171e00015365e22209740d8a07f600c12ca50a5a","raw":null}}
+{"id":"unit_manifest-00808","out":{"ok":false,"reason":"writes[0].path: \"Docs\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00809","out":{"ok":false,"reason":"writes[1].path: \"l6/\" contains symlink \"l6\" whose fully resolved target is not bindable: \"x/Docs/logs/logs\" is ignored by Git and cannot be source-review evidence. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00810","out":{"ok":true,"writes":[{"path":"b.py/build"}],"claims":["\u0000b.py/build"],"prefixes":[],"sha":"eea1cf7be802d3b30157fda648c0131bae960660f795ddbd52beb49398ed3184","raw":null}}
+{"id":"unit_manifest-00811","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00812","out":{"ok":false,"reason":"writes[0].path: \"l9\" contains symlink \"l9\" whose fully resolved target \"/tmp/out\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00813","out":{"ok":true,"writes":[{"path":"Docs/x/x"}],"claims":["\u0000Docs/x/x"],"prefixes":[],"sha":"b97973f5a8074d9e5118affb340be1852cda195e771f7dfc61c40c41f284874d","raw":null}}
+{"id":"unit_manifest-00814","out":{"ok":false,"reason":"writes[0].path: \"gen/c.go/gen/\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00815","out":{"ok":false,"reason":"writes[0].path: \"build/b.py\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00816","out":{"ok":true,"writes":[{"path":".gitignore/"},{"path":"src/[id]/"}],"claims":[],"prefixes":["\u0000.gitignore/","\u0000src/[id]/"],"sha":"8ae057c29a2d97adc71b2a601151a922a2f899e684c8435c03252a751e5d6c09","raw":null}}
+{"id":"unit_manifest-00817","out":{"ok":true,"writes":[{"path":"build/[id]/a b/a b"}],"claims":["\u0000build/[id]/a b/a b"],"prefixes":[],"sha":"8cfaa8aa05ef31c86afe130a6478e34457695b688949c174909b9f8ba8963582","raw":null}}
+{"id":"unit_manifest-00818","out":{"ok":false,"reason":"writes[0].path: \"l7\" contains symlink \"l7\" whose fully resolved target \"nope\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00819","out":{"ok":false,"reason":"writes[0].path: \"a.ts\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00820","out":{"ok":false,"reason":"writes[0].path: \"l2/\" contains symlink \"l2\" whose fully resolved target \"nope\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00821","out":{"ok":false,"reason":"writes[1] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00822","out":{"ok":true,"writes":[{"path":"src/"},{"path":"Docs/src"}],"claims":["\u0000Docs/src"],"prefixes":["\u0000src/"],"sha":"67dcd231af8ea644ba841394b392c3ff26c1d42230d80c1b3ad54a84da658b8c","raw":null}}
+{"id":"unit_manifest-00823","out":{"ok":false,"reason":"writes[1].path: \"a.ts/app/lib\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00824","out":{"ok":true,"writes":[{"path":"src/"},{"path":"a.ts/app/"},{"path":".gitignore"}],"claims":["\u0000.gitignore"],"prefixes":["\u0000a.ts/app/","\u0000src/"],"sha":"cdd84763e840d68db871a08348fdafb285a8eecaaf5952242214aedae05e01fa","raw":null}}
+{"id":"unit_manifest-00825","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00826","out":{"ok":false,"reason":"writes[2] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00827","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00828","out":{"ok":false,"reason":"writes[2].path: \"[id]/été/a.ts\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00829","out":{"ok":true,"writes":[],"claims":[],"prefixes":[],"sha":"356f14d152ce93d124d9278ab1196869af9e374b511f158f6428a415978e13c9","raw":null}}
+{"id":"unit_manifest-00830","out":{"ok":false,"reason":"writes[2] duplicates a normalized source claim","unrecorded":null}}
+{"id":"unit_manifest-00831","out":{"ok":false,"reason":"writes[1].path: \"l3/\" contains symlink \"l3\" whose fully resolved target \"nope\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00832","out":{"ok":true,"writes":[{"path":".claude/agents/x.md"}],"claims":["\u0000.claude/agents/x.md"],"prefixes":[],"sha":"c8200c4a18471fc4dfb96bedb372b192e954f0f9e050bc957978b9049f8c1445","raw":null}}
+{"id":"unit_manifest-00833","out":{"ok":true,"writes":[{"path":".tool/x"}],"claims":["\u0000.tool/x"],"prefixes":[],"sha":"1e8619fc88e17a286ee12eeac9a90da03c3356809e6198415a1dc2b074271447","raw":null}}
+{"id":"unit_manifest-00834","out":{"ok":true,"writes":[{"path":".claude/"}],"claims":[],"prefixes":["\u0000.claude/"],"sha":"d736c7c4f6641dfa80733acac7d2776277df05311e052fbae851d339b32103fe","raw":null}}
+{"id":"unit_manifest-00835","out":{"ok":true,"writes":[{"path":"pkg/focus/other/s/intents/r/.focus-engine/x"}],"claims":["\u0000pkg/focus/other/s/intents/r/.focus-engine/x"],"prefixes":[],"sha":"<named>","raw":null}}
+{"id":"unit_manifest-00836","out":{"ok":true,"writes":[{"path":"pkg/focus/spaces/s/other/r/.focus-engine/x"}],"claims":["\u0000pkg/focus/spaces/s/other/r/.focus-engine/x"],"prefixes":[],"sha":"<named>","raw":null}}
+{"id":"unit_manifest-00837","out":{"ok":true,"writes":[{"path":"focus2/spaces/s/intents/r/.focus-engine/x"}],"claims":["\u0000focus2/spaces/s/intents/r/.focus-engine/x"],"prefixes":[],"sha":"<named>","raw":null}}
+{"id":"unit_manifest-00838","out":{"ok":false,"reason":"writes[0].path: \"old.log\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00839","out":{"ok":false,"reason":"writes[0].path: \"old2.log\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00840","out":{"ok":false,"reason":"writes[0].path: \"old2.log/\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00841","out":{"ok":false,"reason":"writes[0].path: \"src/secret.ts/\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00842","out":{"ok":true,"writes":[{"path":"src/"}],"claims":[],"prefixes":["\u0000src/"],"sha":"3393284b74b45438a1713e7f06729aeb396fca9b7d409e6fdf8682ebeea6a43c","raw":null}}
+{"id":"unit_manifest-00843","out":{"ok":false,"reason":"writes[0].path: Git could not verify HEAD membership for \"src/a.ts\"","unrecorded":null}}
+{"id":"unit_manifest-00844","out":{"ok":false,"reason":"writes[0].path: Git could not verify HEAD membership for \"src/\"","unrecorded":null}}
+{"id":"unit_manifest-00845","out":{"ok":false,"reason":"writes[0].path: \"src/app/[id]\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00846","out":{"ok":false,"reason":"writes[0].path: \"src/app\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00847","out":{"ok":false,"reason":"writes[0].path: \"vendor\" is a directory; directory claims must end with \"/\"","unrecorded":null}}
+{"id":"unit_manifest-00848","out":{"ok":true,"writes":[{"path":"vendor/lib"}],"claims":["\u0000vendor/lib"],"prefixes":[],"sha":"97b996ea734f521a95277f002fa0207c864ec7739b03c316b33fb533834b11ec","raw":null}}
+{"id":"unit_manifest-00849","out":{"ok":false,"reason":"writes[0].path: \"vendor/lib/\" contains symlink \"vendor/lib/d\" whose fully resolved target \"vendor/lib/nope\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00850","out":{"ok":true,"writes":[{"path":".tool/gen/x.ts"}],"claims":["\u0000.tool/gen/x.ts"],"prefixes":[],"sha":"95d9106045bed4a1c37bb7cec465cf99581f1723c668917a677d8546ed447a13","raw":null}}
+{"id":"unit_manifest-00851","out":{"ok":false,"reason":"writes[0].path: \".tool/gen/x.ts\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00852","out":{"ok":false,"reason":"writes[0].path: \"gen/out.js\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00853","out":{"ok":true,"writes":[{"repo":"api","path":"gen/out.js"}],"claims":["api\u0000gen/out.js"],"prefixes":[],"sha":"8852ffe1e28a8dd59d97c28f831e46cf6eef56cdc235f19d3c538b6fe1593e23","raw":null}}
+{"id":"unit_manifest-00854","out":{"ok":false,"reason":"writes[0].path: \"gen/out.js\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00855","out":{"ok":false,"reason":"writes[0].path: \"node_modules/pkg/x.js\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00856","out":{"ok":false,"reason":"writes[0].path: \"node_modules/pkg/x.js\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00857","out":{"ok":false,"reason":"writes[0].path: \"node_modules/pkg/x.js\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00858","out":{"ok":false,"reason":"writes[0].path: \"gen/out.js\" is ignored by Git and cannot be source-review evidence","unrecorded":null}}
+{"id":"unit_manifest-00859","out":{"ok":true,"writes":[{"path":"gen/out.js"}],"claims":["\u0000gen/out.js"],"prefixes":[],"sha":"d01fa4fd1099504a90b78791f78f7585bc84d784136e7c8708af3c0b4a55e20e","raw":null}}
+{"id":"unit_manifest-00860","out":{"ok":true,"writes":[{"path":"gen/out.js"}],"claims":["\u0000gen/out.js"],"prefixes":[],"sha":"d01fa4fd1099504a90b78791f78f7585bc84d784136e7c8708af3c0b4a55e20e","raw":null}}
+{"id":"unit_manifest-00861","out":{"ok":false,"reason":"writes[0].path: \"src/many/\" contains symlink \"src/many/a\" whose fully resolved target \"src/many/nope\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00862","out":{"ok":false,"reason":"writes[0].path: \"src/many/\" contains symlink \"src/many/1\" whose fully resolved target \"src/many/nope\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00863","out":{"ok":false,"reason":"writes[0].path: \"src/many/\" contains symlink \"src/many/N2\" whose fully resolved target \"src/many/nope\" does not exist. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00864","out":{"ok":false,"reason":"writes[0].path: \"src/x2\" contains symlink \"src/x2\" whose fully resolved target \"{P}/web/d/z\" is outside the repository. Source claims bind link text, not target bytes; claim the target path instead, or restructure the link.","unrecorded":null}}
+{"id":"unit_manifest-00865","out":{"ok":false,"reason":"writes[0].path: \"src/\" contains ignored application source \"src/secret.ts\"","unrecorded":null}}

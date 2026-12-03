@@ -78,6 +78,8 @@ fn every_lifecycle_case_gets_upstreams_answer() {
         (0, 0, 0, 0, 0);
     let (mut paused_units, mut set_aside, mut in_waves, mut mixed, mut used_before) =
         (0, 0, 0, 0, 0);
+    let (mut manifests, mut claimed, mut ignored, mut through_links, mut unrecorded) =
+        (0, 0, 0, 0, 0);
     let mut differing = Vec::new();
     for (line, want) in cases.iter().zip(&expected) {
         let case: Value = focus_js::json::parse(line).unwrap();
@@ -90,7 +92,11 @@ fn every_lifecycle_case_gets_upstreams_answer() {
         let has = |key: &str| case[key].as_object().is_some_and(|map| !map.is_empty());
         // And one marked `posix` rests on what such a host says of a path
         // that goes through a file.
-        if cfg!(windows) && (has("links") || has("hard") || case["posix"] == true) {
+        // (A manifest's case gives its links as a list.)
+        let listed = case["links"]
+            .as_array()
+            .is_some_and(|links| !links.is_empty());
+        if cfg!(windows) && (has("links") || listed || has("hard") || case["posix"] == true) {
             continue;
         }
         let out = run_case(&wf, &case);
@@ -209,6 +215,17 @@ fn every_lifecycle_case_gets_upstreams_answer() {
             in_waves += usize::from(out["mode"] == "wave");
             mixed += usize::from(out["mode"] == "mixed");
             used_before += usize::from(out["inUse"] == true && out["mode"] == "none");
+        } else if kind == "unit_manifest" {
+            // A unit's manifest: its claims, or why there are none: what
+            // git ignores, where a link leads, a repository the piece of
+            // work does not record.
+            assert!(out.get("error").is_none(), "{}: {out}", case["id"]);
+            manifests += 1;
+            claimed += usize::from(out["ok"] == true);
+            let reason = out["reason"].as_str().unwrap_or_default();
+            ignored += usize::from(reason.contains("ignored"));
+            through_links += usize::from(reason.contains("symlink"));
+            unrecorded += usize::from(out["unrecorded"].is_string());
         } else if kind == "guard_attempt" {
             // The attempt as a guard sees it: a request that waits, one to
             // ask again, a repair the reviewer asked for; the recovery
@@ -463,6 +480,16 @@ fn every_lifecycle_case_gets_upstreams_answer() {
     assert!(
         in_waves >= 40 && mixed >= 200 && used_before >= 380,
         "{in_waves} {mixed} {used_before}"
+    );
+    // (Where links are not files, the cases with one are left out, and
+    // with them every case of several repositories.)
+    assert!(
+        manifests >= 530 && claimed >= 250 && ignored >= 75,
+        "{manifests} {claimed} {ignored}"
+    );
+    assert!(
+        cfg!(windows) || (manifests >= 830 && through_links >= 90 && unrecorded >= 35),
+        "{manifests} {through_links} {unrecorded}"
     );
     assert!(
         differing.is_empty(),
