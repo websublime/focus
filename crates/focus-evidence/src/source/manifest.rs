@@ -1144,6 +1144,7 @@ mod tests {
         )
     }
 
+    #[cfg(unix)]
     fn reason(read: Result<Manifest, Unread>) -> String {
         match read {
             Err(Unread::Refused(refusal)) => refusal.reason,
