@@ -2795,9 +2795,6 @@ DEVIATIONS.update({
         "one unit's review where Construction is built as a swarm: upstream asks whether the swarm owns the unit "
         "and then counts the review with the class the stage declares. Focus runs no swarm, and refuses the unit's "
         "review of a subagent's stage of Construction by name",
-    r"log/review/request/unit_verdict_not_ported":
-        "what a review may carry that focus has not ported: one unit's verdict (the unit's source checked again, "
-        "the record of the unit's review: slice 5k-ii). Upstream records it; focus refuses it by name",
     r"log/review/verdict/(struck_text|a_tilde_only_in_the_name)":
         "a review is checked by what a reader of the rendered text sees, and focus's Markdown reader does not read "
         "struck text as upstream's does (`a~b~c` is struck there and not here). Where the difference could decide "
@@ -7035,7 +7032,6 @@ def log_checks():
     check_("review/request/unit_skipped_by_hand", designed(unit_row("SKIPPED", "auth", 5, unit_floor, "**Reason**: x"), **unit_outputs()), [unit_asks(1)])
     check_("review/request/unit_of_a_team", designed(state=designing + "- **Unit Ownership**: team\n", **unit_outputs()), [unit_asks(1), asks(1)])
     check_("review/request/unit_empty", designed(**unit_outputs()), [unit_asks(1, "")])
-    check_("review/request/unit_verdict_not_ported", designed(**unit_outputs()), [unit_asks(1), unit_asks(1, "auth", "--verdict", "READY")])
     by_hand = lambda n, unit="auth", *more: ["review", "--stage", "functional-design", "--reviewer", REVIEWER_BY_HAND, "--unit", unit, "--iteration", str(n), *more]
     # (A review that stands, of outputs that changed since: the one recovery pass, the unit's own; then the pass is
     # spent, until the person asks.)
@@ -7120,6 +7116,56 @@ def log_checks():
     check_("review/verdict/not_ready", created(reviewed, **OUTPUTS), [asks(1), writes(review_text("NOT-READY", rows=ROW)), says(1, "NOT-READY")])
     strict = lenient.replace("- **Guard Policy**: off (from scope feature)", "- **Guard Policy**: strict (set by you)")
     done = [asks(1), writes(review_text()), says(1, "READY")]
+    # --- One unit's verdict ---
+    # The unit's review is read out of the unit's own slot, its findings join the unit's list, and its record is
+    # the unit's. At a stage that writes code it is bound to the unit's source as the request was.
+    unit_review = lambda verdict="READY", n=1, rows="": review_text(verdict, n, rows, reviewer=arch_reviewer)
+    unit_says = lambda n, verdict="READY", unit="auth", *more, stage="functional-design": unit_asks(n, unit, "--verdict", verdict, *more, stage=stage)
+    UNIT_ROW = "| R-01 | Major | entities.md > Entities | It names no owner | Name the owner | New |\n"
+    check_("review/verdict/unit", designed(**unit_outputs(), **unit_outputs("api")),
+           [unit_asks(1), writes(unit_review()), unit_says(1), unit_asks(2), unit_asks(1, "api"), writes(unit_review()), unit_says(1, unit="api")])
+    check_("review/verdict/unit_not_ready", designed(**unit_outputs()), [unit_asks(1), writes(unit_review("NOT-READY", rows=UNIT_ROW)), unit_says(1, "NOT-READY"), unit_asks(2),
+                                                                       writes(unit_review("NOT-READY", 2, UNIT_ROW.replace("| New |", "| Unresolved |"))), unit_says(2, "NOT-READY")])
+    check_("review/verdict/unit_single", designed(**unit_outputs()), [unit_asks(1, "auth", "--single"), writes(unit_review()), unit_says(1, "READY", "auth", "--single")])
+    check_("review/verdict/unit_single_not_ready", designed(**unit_outputs()), [unit_asks(1, "auth", "--single"), writes(unit_review("NOT-READY", rows=UNIT_ROW)),
+                                                                              unit_says(1, "NOT-READY", "auth", "--single")])
+    # (A verdict is not admitted again: the unit skipped since its request still has its verdict recorded.)
+    check_("review/verdict/unit_skipped_after_the_request", designed(**unit_outputs()), [unit_asks(1), writes(unit_review()), skip_auth, unit_says(1)], direct_skip)
+    check_("review/verdict/unit_of_another_request", designed(**unit_outputs(), **unit_outputs("api")), [unit_asks(1), writes(unit_review()), unit_says(1, unit="api"), unit_says(2)])
+    check_("review/verdict/unit_outputs_changed", designed(state=fenced, **unit_outputs()),
+           [unit_asks(1), writes(unit_review()), ["@write", f"{CREATED_DIR}/construction/auth/functional-design/rules.md", "# rules, changed\n"], unit_says(1)])
+    code_says = lambda n, verdict="READY", unit="auth", *more: unit_says(n, verdict, unit, *more, stage="code-generation")
+    coded = lambda state=coding, **more: designed(state=state, **code_outputs(), **manifest_of("auth", "src/auth/"), **source, **more)
+    strict_coding = coding.replace("- **Guard Policy**: off (from scope feature)", "- **Guard Policy**: strict")
+    check_("review/verdict/unit_source", coded(), [code_asks(1), writes(unit_review()), code_says(1), code_asks(2)])
+    check_("review/verdict/unit_source_moved", coded(strict_coding), [code_asks(1), writes(unit_review()), ["@write", "src/auth/new.ts", "x\n"], code_says(1), code_asks(1)])
+    check_("review/verdict/unit_source_moved_accepted", coded(), [code_asks(1), writes(unit_review()), ["@write", "src/auth/new.ts", "x\n"], code_says(1), code_asks(2)])
+    check_("review/verdict/unit_source_unclaimed_moved", coded(strict_coding), [code_asks(1), writes(unit_review()), ["@write", "src/web/new.ts", "x\n"], code_says(1)])
+    manifest_file = f"{CREATED_DIR}/construction/auth/code-generation/source-manifest.json"
+    check_("review/verdict/unit_source_manifest_changed", coded(strict_coding),
+           [code_asks(1), writes(unit_review()), ["@write", manifest_file, json.dumps({"stage": "code-generation", "unit": "auth", "version": 1, "writes": [{"path": "src/"}]})], code_says(1)])
+    check_("review/verdict/unit_source_manifest_broken", coded(), [code_asks(1), writes(unit_review()), ["@write", manifest_file, "{"], code_says(1)])
+    check_("review/verdict/unit_source_manifest_gone", coded(), [code_asks(1), writes(unit_review()), ["@remove", manifest_file], code_says(1)])
+    check_("review/verdict/unit_source_single", coded(), [code_asks(1, "auth", "--single"), writes(unit_review()), code_says(1, "READY", "auth", "--single")])
+    # (After the unit's verdict, the source it claims moves: with checkpoints on the next request re-checks it, and
+    # the recovery is the unit's. A change outside its claims, or a change the newest review saw, is not.)
+    check_("review/verdict/unit_source_then_moved", coded(), [code_asks(1), writes(unit_review()), code_says(1), ["@write", "src/auth/new.ts", "x\n"], code_asks(2), code_asks(3)])
+    check_("review/verdict/unit_source_then_moved_fenced", coded(strict_coding), [code_asks(1), writes(unit_review()), code_says(1), ["@write", "src/auth/login.ts", "x\n"], code_asks(2), code_asks(3)])
+    check_("review/verdict/unit_source_then_moved_unchecked", coded(coding.replace("- **Construction Checkpoints**: enabled", "- **Construction Checkpoints**: disabled")),
+           [code_asks(1), writes(unit_review()), code_says(1), ["@write", "src/auth/new.ts", "x\n"], code_asks(2), code_asks(3)])
+    check_("review/verdict/unit_source_then_unclaimed_moved", coded(), [code_asks(1), writes(unit_review()), code_says(1), ["@write", "src/web/new.ts", "x\n"], code_asks(2), code_asks(3)])
+    check_("review/verdict/unit_source_two_units_then_moved", coded(**manifest_of("api", "src/web/"), **code_outputs("api")),
+           [code_asks(1), writes(unit_review()), code_says(1), code_asks(1, "api"), writes(unit_review()), code_says(1, unit="api"), ["@write", "src/web/new.ts", "x\n"],
+            code_asks(2), code_asks(2, "api"), code_asks(3, "api")])
+    # (The newest review of the source is the other unit's: the change to this unit's claims is its own recheck.)
+    two_reviewed = [code_asks(1), writes(unit_review()), code_says(1), code_asks(1, "api"), writes(unit_review()), code_says(1, unit="api")]
+    for label, state in (("", coding), ("_fenced", strict_coding), ("_unchecked", coding.replace("- **Construction Checkpoints**: enabled", "- **Construction Checkpoints**: disabled"))):
+        check_(f"review/verdict/unit_source_two_units_then_the_older_moved{label}", coded(state, **manifest_of("api", "src/web/"), **code_outputs("api")),
+               [*two_reviewed, ["@write", "src/auth/new.ts", "x\n"], code_asks(2), code_asks(3), code_asks(2, "api")])
+        UNRECORDED.add(f"log/review/verdict/unit_source_two_units_then_the_older_moved{label}")
+    UNRECORDED.update(f"log/review/verdict/unit_source{rest}" for rest in (
+        "", "_moved", "_moved_accepted", "_unclaimed_moved", "_manifest_changed", "_manifest_broken", "_manifest_gone", "_single", "_then_moved", "_then_moved_fenced",
+        "_then_moved_unchecked", "_then_unclaimed_moved", "_two_units_then_moved"))
     # The flags, before anything is read.
     check_("review/verdict/flags", created(strict, **OUTPUTS), [asks(1), writes(review_text()), says(1, "READY", "--retry-pending"), ["review", "--stage", "intent-capture", "--reviewer", lead, "--verdict", "READY"],
                                                                  says(0, "READY"), says("1.0", "READY"), says(1, "nope"), asks(1, "--verdict"), says(1, ""), says(1, "ready")])
