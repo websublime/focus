@@ -2362,7 +2362,7 @@ O caminho do pedido são 560 linhas de `handleReview` e uma dúzia de funções 
 | --- | --- |
 | `--verdict` | 2e-iv-a. Levantado |
 | `--review-file`; o `NOT-READY` sem revisão de um pedido já repetido; a secção `## Review` acrescentada ao artefacto | 2e-iv-b. Levantados |
-| `--unit` | Fatia 5. Recusado pelo nome |
+| `--unit` | O pedido levantado na 5k-ii-b; o veredicto é a 5k-ii-c, recusado pelo nome até lá |
 | Um pedido feito enquanto a Guard Policy deixou passar uma mudança, ou foi mudada desde a última vez que o ledger a gravou (`recordAcceptedChanges`, `governedGuardPolicy`: as linhas `CHANGE_ACCEPTED` e `GUARD_POLICY_SET`) | 2e-ii, que o levantou: até lá era recusado pelo nome, porque seguir sem as linhas deixava a mudança por dizer |
 | A pergunta de recuperação depois da frase de um guard, e a série da recusa | Levantado na 4c-ii: a pergunta imprime-se e a série grava-se, e as duas comparam-se |
 | A recusa de um pedido sem ligação válida (`requestBinding === null`) | Em lado nenhum: é código morto no original. A contagem salta uma linha de pedido sem ligação, e por isso nenhum pedido pendente a tem |
@@ -2371,7 +2371,10 @@ O caminho do pedido são 560 linhas de `handleReview` e uma dúzia de funções 
 
 | Verificação | O original | Focus |
 | --- | --- | --- |
-| `log/review/request/unit_not_ported` | Lê a unit e recusa ou grava nos seus termos | Recusa pelo nome (fatia 5) |
+| `log/review/request/unit_not_ported` | Lê a unit e recusa ou grava nos seus termos | Recusava pelo nome. Levantado na 5k-ii-b: o pedido compara-se em `log/review/request/unit*` |
+| `log/review/request/unit_empty` | Lê a revisão como de uma unit sem nome e falha só ao escrever a linha (`Unit name is empty`) | Recusa o nome vazio pelo nome, antes de ler |
+| `log/review/request/unit_verdict_not_ported` | Grava o veredicto da unit | Recusa pelo nome (5k-ii-c) |
+| `log/review/request/unit_swarm` | Pergunta se o swarm é dono da unit e conta a revisão com a classe da stage | Recusa pelo nome o pedido de uma unit numa stage de subagente de Construction construída como swarm |
 | `log/review/request/verdict_not_ported` | Grava ou recusa o veredicto | Recusava pelo nome. Levantado na 2e-iv-a: o veredicto compara-se em `log/review/verdict/*` |
 | `log/review/verdict/review_file_not_ported`, `not_ready_after_a_retry_not_ported`, `appended_section_not_ported` | Lê o ficheiro nomeado, grava o `NOT-READY` sem revisão, lê a secção acrescentada | Recusava cada um pelo nome. Levantados na 2e-iv-b: comparam igual em `review_file_named*`, `not_ready_after_a_retry*` e `appended_section*` |
 | `log/review/request/policy_off_not_ported`, `policy_relaxed_not_ported` | Grava a mudança que a política deixou passar (`CHANGE_ACCEPTED`) e segue | Recusava pelo nome. Levantado na 2e-ii: as duas verificações comparam igual, sem o sufixo |
@@ -3819,7 +3822,8 @@ A fatia junta coisas de tamanhos muito diferentes: verbos de `state` que não t�
 | 5j. Os snapshots da fonte de uma unit | `writeUnitSourceSnapshot` e `readUnitSourceSnapshot`: a listagem que as claims de uma unit cobrem, sob uma primeira linha que liga os bytes do manifesto, escrita duas vezes (no registo, ao lado do manifesto, e na pasta do engine) e lida de volta só quando os bytes são os que o fingerprint nomeia. Funções, sob o oráculo | Nada ainda: é o que os recibos de revisão de uma unit e os checkpoints leem | Feita (abaixo) |
 | 5k-i. As perguntas e respostas de uma unit | `log decision --unit` e `log answer --unit`: a linha leva a unit, e a resposta é à pergunta dessa unit (a mensagem que herda, as que chegaram antes da pergunta, a pergunta do sumário que tem aberta) | A recusa dos dois flags pelo nome | Feita (abaixo) |
 | 5k-ii-a. Os recibos de uma unit presos à sua fonte | O veredicto de uma unit que gravou a fonte da unit, pesado contra o manifesto e a listagem que o revisor viu; o pedido pendente de uma unit numa stage que escreve código | As duas recusas pelo nome (recibos e pedido pendente) | Feita (abaixo) |
-| 5k-ii-b em diante | `log review --unit`, com os recibos por unit na admissão, no congelamento e no brief; `construction-checkpoints` (o que um checkpoint de unit prova e quem o aprovou) e, com ele, uma stage de Construction em `advance` e nos gates; `bolt` sem worktree (verificar, perguntar, aprovar e rejeitar um checkpoint) | O limite 1 de M3 | Por fazer, por esta ordem (cada uma lê a anterior); parte-se quando lá chegar |
+| 5k-ii-b. O pedido de revisão de uma unit | `log review --unit` sem `--verdict`: o âmbito vivo, a admissão da unit (DAG, bolt, saídas do seu tipo, unit saltada), a contagem e a recuperação da unit, o re-check de Construction, a fonte da unit ligada ao pedido e ao retry | A recusa pelo nome de `--unit` | Feita (abaixo) |
+| 5k-ii-c em diante | O veredicto de `log review --unit`; os recibos por unit na admissão, no congelamento e no brief; `construction-checkpoints` (o que um checkpoint de unit prova e quem o aprovou) e, com ele, uma stage de Construction em `advance` e nos gates; `bolt` sem worktree (verificar, perguntar, aprovar e rejeitar um checkpoint) | O limite 1 de M3 | Por fazer, por esta ordem (cada uma lê a anterior); parte-se quando lá chegar |
 
 ### Fatia 5a: `lookup`, `acknowledge-compaction` e `practices-event`
 
@@ -4209,6 +4213,23 @@ O oráculo passou a dizer as claims de cada unit que se mantém, as units atribu
 | Corpus, `review_receipts` | 2 486 casos, todos iguais; 495 novos de unit presa à sua fonte (veredictos e pedidos pendentes, política estrita, relaxada e nenhuma, a fonte mudada, um caminho novo debaixo de uma claim, o manifesto mudado, apagado ou partido, o snapshot apagado, revisões mais novas que protegem e a quem a mudança se atribui, o re-check reaberto) |
 | Corpus, `guard_attempt` e `review_snapshot` | 3 134 e 1 332 casos, todos iguais |
 | `cargo test` | O teste de corpus conta as claims, as atribuições e as mudanças; os dois testes das recusas pelo nome passaram a dizer o que se lê |
+
+### Fatia 5k-ii-b: o pedido de revisão de uma unit
+
+**O que existe.** Em `focus-log::review`, o pedido de `handleReview` com `--unit`: o âmbito vivo (`validateLiveUnitScope`, que recusa as units de uma equipa pelo nome), o campo `Unit` depois do revisor, e em `loadContext` a recusa de uma stage que não corre por unit, a contagem da tentativa da unit e a admissão da unit (o DAG das units malformado; sem DAG, uma unit sem bolt começado nem fundido; uma unit fora do DAG; um tipo sem saídas exigidas; uma unit saltada nesta stage). Com os checkpoints de Construction ligados, o pedido de uma unit re-verifica as mudanças aceites dessa unit em vez de as registar; o seu âmbito é a unit (a fonte mais nova revista, as saídas stale ou aceites da unit, a fonte da unit mudada fora de uma revisão), e a aprovação da pessoa no checkpoint da unit reabre a recuperação. O pedido numa stage que escreve código liga também a fonte da unit (`Unit Source Fingerprint`, com o snapshot ao lado do registo); um manifesto recusado diz o que corrigir (`unitManifestRefusal`), e o retry recusa uma fonte da unit que mudou, moderniza um pedido sem ela, e repete-a. `focus-lifecycle::unit::construction_swarm_enabled` diz se Construction se constrói como swarm.
+
+**Desvios deliberados.** Três, cada um com teste na CLI (`tests/log.rs`) e entrada em `DEVIATIONS`: `--unit ""` (o original lê a revisão como de uma unit sem nome e só falha ao escrever a linha; Focus recusa o nome vazio antes de ler); `--unit` com `--verdict` (o veredicto da unit é a fatia 5k-ii-c); e o pedido de uma unit de uma stage de subagente de Construction construída como swarm (Focus não corre swarm).
+
+**O que a mutação encontrou.** 46 mutantes sobre o código novo, contra as verificações `log/review/request/unit*` e os testes dos desvios. A primeira volta mostrou que a unit saltada escrita à mão não era de tentativa nenhuma (sem `Run floor`) e que nada pedia a mesma unit outra vez depois de saltada: as verificações passaram a saltar pela CLI (`state skip --unit`) e pelo ledger com o floor, e a pedir o retry de uma unit saltada desde o pedido (que o original não volta a admitir). Fecharam-se também a política estrita (a revisão da unit fica stale em vez de a mudança ser aceite), a pessoa que pediu a revisão da unit com um pedido da stage depois, um bolt fundido sem plano, e o swarm decidido pela autonomia quando os checkpoints não se aplicam. Ficam, documentados no módulo, os que precisam de um veredicto de unit gravado com a fonte (a fonte da unit mudada fora de uma revisão, o re-check reaberto, o âmbito do re-check, a fonte mais nova revista): fecham-se com a 5k-ii-c.
+
+**Verificado.**
+
+| Verificação | Resultado |
+| --- | --- |
+| Diferencial, `^log/review/` | 275 verificações: 267 iguais, 8 desvios conhecidos, 0 diferentes; 45 de uma unit (admissão, unit saltada antes e depois do pedido, bolt começado e fundido sem plano, recuperação com a política desligada e estrita, re-check, pessoa que pediu, revisão da stage ao lado, fonte da unit ligada, mudada antes do retry, fora das claims, manifesto mudado, ausente, ilegível, de outra unit, com caminho absoluto, com repositório por registar) |
+| Diferencial, `^log/` | 981 verificações: 949 iguais, 32 desvios conhecidos, 0 diferentes |
+| Diferencial, tudo | 4 882 verificações: 4 640 iguais, 242 desvios declarados, 0 diferentes; gravadas de novo, menos as da fonte de uma unit, que precisam da árvore inteira e se comparam ao vivo |
+| `cargo test` | Os três desvios na CLI, mais o pedido de uma unit de equipa e o swarm pela autonomia |
 
 ### O que M4 não levantou
 

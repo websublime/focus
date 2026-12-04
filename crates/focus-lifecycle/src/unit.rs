@@ -247,18 +247,11 @@ pub fn unit(wf: &Workflow, ask: Ask<'_>) -> Result<Value> {
     if stage.phase == "construction"
         && stages::mode(stage) == Some("subagent")
         && get_field(&content, "Construction Iteration").map(trim) != Some("unit-major")
+        && construction_swarm_enabled(wf, &content)
     {
-        // `isConstructionSwarmEnabled`.
-        let swarm = if construction_checkpoints_apply(wf, &content) {
-            get_field(&content, "Construction Execution") == Some("swarm")
-        } else {
-            is_autonomous_mode(&content)
-        };
-        if swarm {
-            bail!(
-                "Construction is built as a swarm here, and whether the swarm owns the units of \"{slug}\" (a subagent's stage) is the swarm referee's question: Focus runs no swarm yet."
-            );
-        }
+        bail!(
+            "Construction is built as a swarm here, and whether the swarm owns the units of \"{slug}\" (a subagent's stage) is the swarm referee's question: Focus runs no swarm yet."
+        );
     }
 
     let dag = artifacts::resolve_bolt_dag(wf);
@@ -402,6 +395,18 @@ pub fn unit(wf: &Workflow, ask: Ask<'_>) -> Result<Value> {
         "unit": unit,
         "timestamp": timestamp,
     }))
+}
+
+/// `isConstructionSwarmEnabled`: Construction is built as a swarm, by the
+/// recorded execution where checkpoints apply, by the autonomous mode where
+/// they do not.
+#[must_use]
+pub fn construction_swarm_enabled(wf: &Workflow, state: &str) -> bool {
+    if construction_checkpoints_apply(wf, state) {
+        get_field(state, "Construction Execution") == Some("swarm")
+    } else {
+        is_autonomous_mode(state)
+    }
 }
 
 /// `validateLiveUnitScope`, as far as it is answered without a team: no

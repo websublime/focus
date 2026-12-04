@@ -93,29 +93,86 @@ fn asking(more: &[&'static str]) -> Vec<&'static str> {
     ASK.iter().chain(more).copied().collect()
 }
 
-/// Deliberate deviation. What a review may carry that Focus has not
-/// ported: one unit's review (slice 5). Upstream reads what it needs; Focus
-/// refuses it by name and records nothing.
+const UNITS: &str = "# Dependencies\n\n```yaml\nunits:\n  - name: api\n    depends_on: [auth]\n  - name: auth\n    kind: service\n    depends_on: []\n```\n";
+
+fn unit_review(stage: &str, unit: &str, more: &[&str]) -> Vec<String> {
+    let mut args: Vec<String> = [
+        "review",
+        "--stage",
+        stage,
+        "--reviewer",
+        "focus-architecture-reviewer-agent",
+        "--unit",
+        unit,
+        "--iteration",
+        "1",
+    ]
+    .iter()
+    .map(|arg| (*arg).to_owned())
+    .collect();
+    args.extend(more.iter().map(|arg| (*arg).to_owned()));
+    args
+}
+
+/// Deliberate deviation. What one unit's review may carry that Focus has
+/// not ported: a unit with no name, which upstream reads as one unit's
+/// review and refuses only when it writes the row; and the unit's verdict
+/// (slice 5k-ii-c). Focus refuses each by name and records nothing.
 #[test]
-fn a_units_review_is_refused_by_name() {
+fn a_units_empty_name_and_verdict_are_refused_by_name() {
     let root = project("reviews");
+    let refused = |args: Vec<String>| {
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        refusal(&root, &args)
+    };
     assert_eq!(
-        refusal(
-            &root,
-            &[
-                "review",
-                "--stage",
-                "intent-capture",
-                "--reviewer",
-                "focus-product-lead-agent",
-                "--iteration",
-                "1",
-                "--unit",
-                "api",
-            ]
-        ),
-        "log review --unit is not ported yet: Focus records the review of a stage, and not yet the review of one unit (its claim, the plan of units, the unit's source and its manifest)."
+        refused(unit_review("functional-design", "", &[])),
+        "log review --unit with an empty name is not ported: upstream records no unit and still reads one, and Focus does not answer that half-way. Name the unit, or leave --unit out."
     );
+    assert_eq!(
+        refused(unit_review(
+            "functional-design",
+            "auth",
+            &["--verdict", "READY"]
+        )),
+        "log review --unit with --verdict is not ported yet: Focus records a unit's review request, and not yet its verdict (the unit's source checked again and the record of the unit's review)."
+    );
+    let _ = fs::remove_dir_all(root);
+}
+
+/// Deliberate deviation. One unit's review where Construction is built as a
+/// swarm: upstream asks whether the swarm owns the unit, and counts the
+/// review with the class the stage declares. Focus runs no swarm, and
+/// refuses the unit's review of a subagent's stage of Construction by name.
+#[test]
+fn a_units_review_in_a_swarm_is_refused_by_name() {
+    let root = project("unit-swarm");
+    write(
+        &root,
+        &format!("{RECORD}/inception/units-generation/unit-of-work-dependency.md"),
+        UNITS,
+    );
+    let args = unit_review("code-generation", "auth", &[]);
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    // The swarm is switched by the execution when Construction's
+    // checkpoints apply, and by the autonomy when they do not.
+    for runtime in [
+        "- **Construction Checkpoints**: enabled\n- **Construction Iteration**: stage-major\n- **Construction Execution**: swarm\n",
+        "- **Construction Checkpoints**: disabled\n- **Construction Iteration**: stage-major\n- **Construction Autonomy Mode**: autonomous\n",
+    ] {
+        write(
+            &root,
+            &format!("{RECORD}/focus-state.md"),
+            &format!(
+                "# Focus State\n\n## Workflow\n- **Scope**: feature\n- **Status**: In Progress\n\n## Runtime State\n{runtime}\n## Stage Progress\n- [x] intent-capture — EXECUTE\n- [-] code-generation — EXECUTE\n\n## Current Status\n- **Lifecycle Phase**: CONSTRUCTION\n- **Current Stage**: code-generation\n"
+            ),
+        );
+        assert_eq!(
+            refusal(&root, &args),
+            "log review --unit at \"code-generation\" is not ported where Construction is built as a swarm: whether the swarm owns the unit, and the review budget it is then given, is the swarm's question, and Focus runs no swarm yet.",
+            "{runtime}"
+        );
+    }
     let _ = fs::remove_dir_all(root);
 }
 
@@ -575,8 +632,8 @@ fn a_units_question_and_answer_carry_the_unit() {
     let _ = fs::remove_dir_all(root);
 }
 
-/// Deliberate deviation. A question or an answer about one unit, in a
-/// project whose units a team owns: upstream checks the unit against the
+/// Deliberate deviation. A question, an answer or a review request about
+/// one unit, in a project whose units a team owns: upstream checks the unit against the
 /// scope stamp of the checkout that claimed it, and with none records the
 /// row as any other. Focus refuses the unit by name, as it refuses a team's
 /// units everywhere, and records nothing.
@@ -605,8 +662,12 @@ fn a_teams_unit_is_refused_by_name_in_a_question_and_an_answer() {
         ),
         team
     );
+    let review = unit_review("functional-design", "api", &[]);
+    let review: Vec<&str> = review.iter().map(String::as_str).collect();
+    assert_eq!(refusal(&root, &review), team);
     let ledger = fs::read_to_string(root.join(RECORD).join("audit/laptop-abc123.md")).unwrap();
     assert!(!ledger.contains("DECISION_RECORDED"), "{ledger}");
+    assert!(!ledger.contains("REVIEW_REQUESTED"), "{ledger}");
     let _ = fs::remove_dir_all(root);
 }
 

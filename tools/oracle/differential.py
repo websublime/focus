@@ -1478,6 +1478,12 @@ def normalise_audit(text, tree, engine):
     # A tool named in a sentence, by its script upstream and by its command here.
     text = re.sub(r"`bun \.claude/tools/(?:aidlc|focus)-([a-z-]+)\.ts(?: ([^`]*))?`", lambda m: f"<cli> {m.group(1)}" + (f" {m.group(2)}" if m.group(2) else ""), text)
     text = re.sub(r"`(?:aidlc|focus) engine ([a-z-]+)(?: ([^`]*))?`", lambda m: f"<cli> {m.group(1)}" + (f" {m.group(2)}" if m.group(2) else ""), text)
+    # (And by the dispatcher, where upstream runs from its source, as `aidlcDispatcherInvocation` spells it.)
+    text = re.sub(r"`bun \.claude/tools/(?:aidlc|focus)\.ts engine ([a-z-]+)(?: ([^`]*))?`", lambda m: f"<cli> {m.group(1)}" + (f" {m.group(2)}" if m.group(2) else ""), text)
+    # A source manifest that cannot be read or parsed: the runtime's own words for why.
+    text = re.sub(r"(cannot read source-manifest\.json \()(?:ENOENT: no such file or directory, open '[^'\n]*'|source-manifest\.json could not be opened: [^\n]*?\(No such file or directory \(os error 2\)\))(\))",
+                  r"\1<runtime>\2", text)
+    text = re.sub(r"(source-manifest\.json is not valid JSON \()[^\n]*?(\)\)\. )", r"\1<runtime>\2", text)
     # The Command field of an error row carries the arguments the differential adds for Focus.
     text = text.replace(" --harness claude\n", "\n")
     text = STAMP.sub(lambda found: "<now>" if found.group(0) >= STARTED else found.group(0), text)
@@ -1516,6 +1522,9 @@ def workspace_files(tree, top="aidlc"):
     say = (lambda text: text) if tree.mapped else to_focus
     top = tree.path(top)
     files = {}
+    # Several listings can settle to one name (a request taken, the source written, the request taken again): each
+    # is kept, under the settled name and a count, in the order of their settled text, which is the engine's own.
+    snapshots = {}
     for folder, dirs, names in os.walk(top):
         for name in list(dirs):
             if os.path.islink(os.path.join(folder, name)):
@@ -1540,9 +1549,12 @@ def workspace_files(tree, top="aidlc"):
                     rel, text = own_baseline(tree, rel, path, say)
                 elif WORKSPACE_SNAPSHOT.search(rel):
                     rel, text = own_workspace_snapshot(tree, rel, path, say)
-                    files[rel] = text
+                    snapshots.setdefault(rel, []).append(text)
                     continue
                 files[rel] = say(text)
+    for rel, texts in snapshots.items():
+        for count, text in enumerate(sorted(texts)):
+            files[rel if count == 0 else rel[: -len(".tsv")] + f"-{count + 1}.tsv"] = text
     return files
 
 
@@ -2775,10 +2787,17 @@ DEVIATIONS.update({
         "slice 4; a summary confirmation, 2c; Construction's checkpoints and one unit's summary confirmation, 5; "
         "Plan Approval, 11). "
         "Upstream reads what each needs and records or refuses on its own terms; focus refuses each by name",
-    r"log/review/request/unit_not_ported":
-        "what a review may carry that focus has not ported: one unit's review (its claim, the plan of units, its "
-        "source and its manifest: slice 5). Upstream reads what it needs and records or refuses on its own terms; "
-        "focus refuses it by name",
+    r"log/review/request/unit_empty":
+        "`--unit \"\"`: upstream reads the review as one unit's with no name (its count, its source, its draft) "
+        "and fails only when it writes the row (`Unit name is empty`). Focus refuses the empty name by name before "
+        "reading anything",
+    r"log/review/request/unit_swarm":
+        "one unit's review where Construction is built as a swarm: upstream asks whether the swarm owns the unit "
+        "and then counts the review with the class the stage declares. Focus runs no swarm, and refuses the unit's "
+        "review of a subagent's stage of Construction by name",
+    r"log/review/request/unit_verdict_not_ported":
+        "what a review may carry that focus has not ported: one unit's verdict (the unit's source checked again, "
+        "the record of the unit's review: slice 5k-ii). Upstream records it; focus refuses it by name",
     r"log/review/verdict/(struck_text|a_tilde_only_in_the_name)":
         "a review is checked by what a reader of the rendered text sees, and focus's Markdown reader does not read "
         "struck text as upstream's does (`a~b~c` is struck there and not here). Where the difference could decide "
@@ -2796,7 +2815,7 @@ DEVIATIONS.update({
     r"log/decision/batch_file_not_ported":
         "the Plan Approval questions of several units of work at once: upstream refuses the batch on its own "
         "shape or records it; focus refuses the flag by name, since it runs no Plan Approval yet",
-    r"log/(decision|answer)/unit_of_a_team":
+    r"log/(decision|answer|review/request)/unit_of_a_team":
         "a question or an answer about one unit in a project whose units a team owns: upstream checks the unit "
         "against the scope stamp of the checkout that claimed it (none here, so it records the row as any other); "
         "focus refuses the unit by name, as it refuses a team's units everywhere",
@@ -6979,7 +6998,115 @@ def log_checks():
     # What a host says of a path that goes through a file is its own: compared live.
     UNRECORDED.add("log/review/request/slot_folder_a_file")
     check_("review/request/slot_folder_a_file", created(reviewed, **{**OUTPUTS, f"{CREATED_DIR}/.aidlc-engine/reviews": "x"}), [asks(1)])
-    check_("review/request/unit_not_ported", created(reviewed, **OUTPUTS), [asks(1, "--unit", "api")])
+    check_("review/request/unit_of_a_stage_that_is_not_per_unit", created(reviewed, **OUTPUTS), [asks(1, "--unit", "api"), asks(1, "--unit", "api", "--single")])
+    # --- One unit's review: the request ---
+    # Functional Design runs for each unit of the plan (api, auth of kind service, web), reviewed by the architect.
+    arch_reviewer = "aidlc-architecture-reviewer-agent"
+    plan_file = f"{CREATED_DIR}/inception/units-generation/unit-of-work-dependency.md"
+    def unit_outputs(unit="auth", stage="functional-design", names=("entities", "rules", "functional-spec", "traceability")):
+        return {f"{CREATED_DIR}/construction/{unit}/{stage}/{name}{'.json' if name == 'traceability' else '.md'}": f"# {name} of {unit}\n" for name in names}
+    designing = at_stage(REVIEWED(CREATED_STATE, "adversarial"), "functional-design", done=["intent-capture"], phase="CONSTRUCTION")
+    def designed(*rows, state=designing, units=A_UNITS, **more):
+        files = created(state, CREATED_AUDIT + "".join(rows), **more)
+        return files if units is None else {**files, plan_file: units}
+    unit_asks = lambda n, unit="auth", *more, stage="functional-design": ["review", "--stage", stage, "--reviewer", arch_reviewer, "--unit", unit, "--iteration", str(n), *more]
+    unit_row = lambda kind, unit="auth", minute=5, *more, stage="functional-design": block(f"UNIT_{kind}", T(minute), f"**Stage**: {stage}", f"**Unit**: {unit}", *more)
+    check_("review/request/unit", designed(**unit_outputs()), [unit_asks(1), unit_asks(1), unit_asks(2), unit_asks(1, "auth", "--retry-pending"), unit_asks(1, "auth", "--retry-pending")])
+    check_("review/request/unit_then_another", designed(**unit_outputs(), **unit_outputs("api")), [unit_asks(1), unit_asks(1, "api"), unit_asks(2, "api"), asks(1)])
+    check_("review/request/unit_single", designed(**unit_outputs()), [unit_asks(1, "auth", "--single"), unit_asks(1, "auth", "--single"), unit_asks(1)])
+    check_("review/request/unit_outputs_missing", designed(**unit_outputs(names=("entities",))), [unit_asks(1)])
+    check_("review/request/unit_not_in_the_plan", designed(**unit_outputs("billing")), [unit_asks(1, "billing")])
+    check_("review/request/unit_odd_names", designed(), [unit_asks(1, name) for name in ("a/b", "..", " auth ", "Auth", "x" * 80, "-a")])
+    check_("review/request/unit_no_plan", designed(units=None, **unit_outputs()), [unit_asks(1)])
+    check_("review/request/unit_no_plan_a_bolt_started", designed(block("BOLT_STARTED", T(5), "**Bolt names**: auth", "**Batch number**: 1"), units=None, **unit_outputs()),
+           [unit_asks(1), unit_asks(1, "api")])
+    check_("review/request/unit_plan_unreadable", designed(units="# Dependencies\n\nNo block here.\n", **unit_outputs()), [unit_asks(1)])
+    check_("review/request/unit_of_a_kind", designed(units=A_UNITS.replace("kind: service", "kind: ui"), **unit_outputs(names=("functional-spec", "traceability"))), [unit_asks(1)])
+    check_("review/request/unit_of_a_kind_with_no_outputs", designed(units=A_UNITS.replace("kind: service", "kind: packaging"), **unit_outputs()), [unit_asks(1)])
+    # (Skipped as the person skips it: the row a hand writes is of no attempt.)
+    skip_auth = ["@state", "skip", "functional-design", "--unit", "auth", "--reason", "nothing to design"]
+    direct_skip = {"ALLOW_DIRECT_STATE_TRANSITIONS": "1"}
+    check_("review/request/unit_skipped", designed(**unit_outputs(), **unit_outputs("api")), [skip_auth, unit_asks(1), unit_asks(1, "api")], direct_skip)
+    # (A retry is not admitted again: the unit skipped since its request still has the request dispatched again.)
+    check_("review/request/unit_skipped_after_the_request", designed(**unit_outputs()), [unit_asks(1), skip_auth, unit_asks(1, "auth", "--retry-pending"), unit_asks(1)], direct_skip)
+    unit_floor = f"**Run floor**: WORKFLOW_STARTED:{T(0)}#1"
+    check_("review/request/unit_skipped_then_started", designed(unit_row("SKIPPED", "auth", 5, unit_floor, "**Reason**: x"), unit_row("STARTED", "auth", 6, unit_floor), **unit_outputs()),
+           [unit_asks(1)])
+    check_("review/request/unit_skipped_by_hand", designed(unit_row("SKIPPED", "auth", 5, unit_floor, "**Reason**: x"), **unit_outputs()), [unit_asks(1)])
+    check_("review/request/unit_of_a_team", designed(state=designing + "- **Unit Ownership**: team\n", **unit_outputs()), [unit_asks(1), asks(1)])
+    check_("review/request/unit_empty", designed(**unit_outputs()), [unit_asks(1, "")])
+    check_("review/request/unit_verdict_not_ported", designed(**unit_outputs()), [unit_asks(1), unit_asks(1, "auth", "--verdict", "READY")])
+    by_hand = lambda n, unit="auth", *more: ["review", "--stage", "functional-design", "--reviewer", REVIEWER_BY_HAND, "--unit", unit, "--iteration", str(n), *more]
+    # (A review that stands, of outputs that changed since: the one recovery pass, the unit's own; then the pass is
+    # spent, until the person asks.)
+    stale_unit = reviewed_by_hand((1, "READY", (), "sha256:" + "a" * 64), stage="functional-design", unit="auth")
+    check_("review/request/unit_recovery", designed(**unit_outputs(), **unit_outputs("api")), [by_hand(1), by_hand(2), by_hand(2, "auth", "--retry-pending"), by_hand(3), by_hand(1, "api")], edits=[stale_unit])
+    check_("review/request/unit_recovery_unchecked", designed(state=designing.replace("- **Construction Checkpoints**: enabled", "- **Construction Checkpoints**: disabled"), **unit_outputs()),
+           [by_hand(2), by_hand(3)], edits=[stale_unit])
+    check_("review/request/unit_recovery_spent_person_asked", designed(**unit_outputs()), [by_hand(2), by_hand(3)],
+           edits=[reviewed_by_hand((1, "READY", (), "sha256:" + "a" * 64), (2, "READY", ("**Recovery**: stale-receipt", "**Recovery Cause**: artifact"), "sha256:" + "b" * 64),
+                                   stage="functional-design", unit="auth"),
+                  lambda tree: tree.edit(CREATED_SHARD, lambda text: text + block("HUMAN_TURN", T(30), "**Session**: s1"))])
+    # (With the Guard Policy on, the unit's changed outputs make its review stale rather than an accepted change.)
+    fenced = designing.replace("- **Guard Policy**: off (from scope feature)", "- **Guard Policy**: strict")
+    check_("review/request/unit_recovery_fenced", designed(state=fenced, **unit_outputs(), **unit_outputs("api")), [by_hand(2), by_hand(3), by_hand(1, "api")], edits=[stale_unit])
+    check_("review/request/unit_recovery_fenced_unchecked", designed(state=fenced.replace("- **Construction Checkpoints**: enabled", "- **Construction Checkpoints**: disabled"), **unit_outputs()),
+           [by_hand(2), by_hand(3)], edits=[stale_unit])
+    # (The person asked for this unit's review: a request of the stage made since does not take it back.)
+    check_("review/request/unit_person_asked_then_the_stage_requested", designed(**unit_outputs()), [by_hand(3)],
+           edits=[reviewed_by_hand((1, "READY", (), "sha256:" + "a" * 64), (2, "READY", ("**Recovery**: stale-receipt", "**Recovery Cause**: artifact"), "sha256:" + "b" * 64),
+                                   stage="functional-design", unit="auth"),
+                  lambda tree: tree.edit(CREATED_SHARD, lambda text: text + block("HUMAN_TURN", T(30), "**Session**: s1")
+                                         + block("REVIEW_REQUESTED", T(31), "**Stage**: functional-design", f"**Reviewer**: {REVIEWER_BY_HAND}", "**Iteration**: 1"))])
+    check_("review/request/unit_reviewed_standing", designed(**unit_outputs()), [by_hand(2), by_hand(2, "api")],
+           edits=[reviewed_by_hand((1, "READY", (), "sha256:a7f126b4d4cfa19f0fa552c5a0608e9d43ee2272551eacd09827d7369c2c51fb"), stage="functional-design", unit="auth")])
+    check_("review/request/unit_stage_review_beside", designed(**unit_outputs()), [by_hand(2), by_hand(1)],
+           edits=[reviewed_by_hand((1, "READY", (), "sha256:" + "a" * 64), stage="functional-design")])
+    # (A stage's review gone stale is not the unit's: the unit's passes are used up, and no recovery is its.)
+    auth_current = "sha256:a7f126b4d4cfa19f0fa552c5a0608e9d43ee2272551eacd09827d7369c2c51fb"
+    check_("review/request/unit_stage_review_beside_fenced", designed(state=fenced, **unit_outputs()), [by_hand(3), by_hand(1)],
+           edits=[reviewed_by_hand((1, "READY", (), "sha256:" + "a" * 64), stage="functional-design"),
+                  reviewed_by_hand((1, "NOT-READY", (), auth_current), (2, "READY", (), auth_current), minute=20, stage="functional-design", unit="auth")])
+    check_("review/request/unit_no_plan_a_bolt_merged", designed(block("BOLT_STARTED", T(4), "**Bolt slug**: auth", "**Bolt names**: auth", "**Batch number**: 1"),
+                                                                    block("BOLT_COMPLETED", T(5), "**Bolt slug**: auth", "**Bolt names**: auth", "**Batch number**: 1"),
+                                                                    block("AUDIT_MERGED", T(6), "**Bolt slug**: auth"), units=None, **unit_outputs()), [unit_asks(1), unit_asks(1, "api")])
+    # Code Generation writes the workspace: a unit's request binds the source its manifest claims as well.
+    coding = at_stage(REVIEWED(CREATED_STATE, "adversarial"), "code-generation", done=["intent-capture", "functional-design"], phase="CONSTRUCTION")
+    code_outputs = lambda unit="auth": unit_outputs(unit, "code-generation", ("code-generation-plan", "unit-test-instructions", "code-summary", "traceability"))
+    manifest_of = lambda unit="auth", *writes: {f"{CREATED_DIR}/construction/{unit}/code-generation/source-manifest.json":
+                                                json.dumps({"stage": "code-generation", "unit": unit, "version": 1, "writes": [{"path": w} for w in writes]})}
+    source = {"src/auth/login.ts": "export const login = 1;\n", "src/auth/lib/hash.ts": "export const hash = 2;\n", "src/web/page.ts": "export const page = 3;\n"}
+    code_asks = lambda n, unit="auth", *more: unit_asks(n, unit, *more, stage="code-generation")
+    # The project's source is the whole tree, which a recording of this tool does not keep: compared live.
+    UNRECORDED.update(f"log/review/request/unit_source{rest}" for rest in (
+        "", "_moved_before_the_retry", "_unclaimed_moved", "_manifest_changed", "_single_then_retried", "_no_manifest", "_manifest_not_json",
+        "_manifest_of_another_unit", "_manifest_an_absolute_path", "_manifest_an_unrecorded_repo", "_unreadable", "_a_request_before_binding"))
+    check_("review/request/unit_source", designed(state=coding, **code_outputs(), **manifest_of("auth", "src/auth/login.ts", "src/auth/lib/"), **source),
+           [code_asks(1), code_asks(1, "auth", "--retry-pending")])
+    check_("review/request/unit_source_moved_before_the_retry", designed(state=coding, **code_outputs(), **manifest_of("auth", "src/auth/"), **source),
+           [code_asks(1), ["@write", "src/auth/new.ts", "x\n"], code_asks(1, "auth", "--retry-pending"), code_asks(1), code_asks(2)])
+    check_("review/request/unit_source_unclaimed_moved", designed(state=coding, **code_outputs(), **manifest_of("auth", "src/auth/"), **source),
+           [code_asks(1), ["@write", "src/web/new.ts", "x\n"], code_asks(1, "auth", "--retry-pending")])
+    check_("review/request/unit_source_manifest_changed", designed(state=coding, **code_outputs(), **manifest_of("auth", "src/auth/"), **source),
+           [code_asks(1), ["@write", f"{CREATED_DIR}/construction/auth/code-generation/source-manifest.json", json.dumps({"stage": "code-generation", "unit": "auth", "version": 1, "writes": []})],
+            code_asks(1, "auth", "--retry-pending"), code_asks(1)])
+    # (A request of the unit run by itself binds no unit source; dispatched again as the unit's, it gains one, and is marked.)
+    check_("review/request/unit_source_single_then_retried", designed(state=coding, **code_outputs(), **manifest_of("auth", "src/auth/"), **source),
+           [code_asks(1, "auth", "--single"), code_asks(1, "auth", "--retry-pending")])
+    check_("review/request/unit_source_no_manifest", designed(state=coding, **code_outputs(), **source), [code_asks(1), code_asks(1, "auth", "--single")])
+    for label, text in (("not_json", "{"), ("of_another_unit", json.dumps({"stage": "code-generation", "unit": "api", "version": 1, "writes": []})),
+                        ("an_absolute_path", json.dumps({"stage": "code-generation", "unit": "auth", "version": 1, "writes": [{"path": "/etc/x"}]})),
+                        ("an_unrecorded_repo", json.dumps({"stage": "code-generation", "unit": "auth", "version": 1, "writes": [{"path": "src/", "repo": "api"}]}))):
+        check_(f"review/request/unit_source_manifest_{label}", designed(state=coding, **code_outputs(), **source,
+                                                                        **{f"{CREATED_DIR}/construction/auth/code-generation/source-manifest.json": text}), [code_asks(1)])
+    check_("review/request/unit_source_unreadable", designed(state=coding, **code_outputs(), **manifest_of("auth", "src/auth/"), **source, **{".aidlc-source-paths.json": "{"}), [code_asks(1)])
+    check_("review/request/unit_source_a_request_before_binding", designed(block("REVIEW_REQUESTED", T(5), "**Stage**: code-generation", f"**Reviewer**: {arch_reviewer}", "**Unit**: auth",
+                                                                                "**Iteration**: 1", "**Artifact Fingerprint**: sha256:" + "a" * 64, "**Request Id**: review:" + "1" * 32),
+                                                                          state=coding, **code_outputs(), **manifest_of("auth", "src/auth/"), **source),
+           [code_asks(1, "auth", "--retry-pending"), code_asks(1)])
+    check_("review/request/unit_swarm", designed(state=coding.replace("- **Construction Execution**: serial", "- **Construction Execution**: swarm")
+                                                 .replace("- **Construction Iteration**: unit-major", "- **Construction Iteration**: stage-major"),
+                                                 **code_outputs(), **manifest_of("auth", "src/auth/"), **source), [code_asks(1), unit_asks(1)])
     # --- The verdict -----------------------------------------------------------------------------------------
     # The request opens a slot and says where; the reviewer writes its review there; the verdict reads it.
     SIX = "| ID | Severity | Location | Finding | Required action | Status |\n|---|---|---|---|---|---|\n"
