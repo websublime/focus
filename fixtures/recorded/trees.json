@@ -5977,9 +5977,6 @@
   "focus/spaces/default/intents/active-intent": "260105-add-login\n",
   "focus/spaces/default/intents/intents.json": "[\n  {\n    \"uuid\": \"01a138fa-d37d-787d-af4a-966efbb0b6fd\",\n    \"slug\": \"add-login\",\n    \"dirName\": \"260105-add-login\",\n    \"scope\": \"feature\",\n    \"status\": \"in-flight\"\n  }\n]\n"
  },
- "4a07dc9a30760b75": {
-  "focus/.focus-sessions/sess-0001.person-lines": "{\"work\": null, \"lines\": [{\"line\": \"Sensors are off for this piece of work.\", \"at\": 1796423799560}], \"said\": []}\n"
- },
  "4a10c51c5e141338": {
   "focus/.focus-clone-id": "abc123\nlaptop\n",
   "focus/.focus-sessions/usage-ledger.json": "{\"schemaVersion\": 3, \"cursors\": {}, \"workflows\": {\"w\": {\"totals\": {\"tokens\": {\"input\": 10, \"output\": 5, \"cacheRead\": 0, \"cacheCreate5m\": 0, \"cacheCreate1h\": 0}}, \"byStage\": {\"intent-capture\": {}}}}}",
@@ -13527,6 +13524,9 @@
   "focus/spaces/default/intents/260105-add-login/project-description.json": "\"Add login to the app\"\n",
   "focus/spaces/default/intents/active-intent": "260105-add-login\n",
   "focus/spaces/default/intents/intents.json": "[\n  {\n    \"uuid\": \"01a138fa-d37d-787d-af4a-966efbb0b6fd\",\n    \"slug\": \"add-login\",\n    \"dirName\": \"260105-add-login\",\n    \"scope\": \"feature\",\n    \"status\": \"in-flight\"\n  }\n]\n"
+ },
+ "a84df88698787d9e": {
+  "focus/.focus-sessions/sess-0001.person-lines": "{\"work\": null, \"lines\": [{\"line\": \"Sensors are off for this piece of work.\", \"at\": 1796427113039}], \"said\": []}\n"
  },
  "a84f091e5ac42555": {
   "focus/.focus-clone-id": "abc123\nlaptop\n",

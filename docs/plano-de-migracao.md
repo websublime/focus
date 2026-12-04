@@ -4279,6 +4279,7 @@ O oráculo passou a dizer as claims de cada unit que se mantém, as units atribu
 | Verificação | Resultado |
 | --- | --- |
 | Diferencial, os briefs de recuperação de uma unit | 13 verificações, todas iguais: as 8 novas, ao vivo (a fonte mudada, acrescentada e removida, com a política estrita, depois do veredicto da recuperação, duas recuperações seguidas, o manifesto alargado e reescrito, uma mudança fora dos claims, duas units) e as 5 de linhas à mão |
+| Diferencial, tudo | 4 922 verificações: 4 682 iguais, 240 desvios declarados, 0 diferentes; gravadas de novo, menos as da fonte de uma unit, que se comparam ao vivo |
 | `cargo test` | O teste dos briefs de units, só com o brief de uma unit |
 
 ### O que M4 não levantou
