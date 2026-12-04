@@ -16,8 +16,8 @@
 //! What is ported is the answer to a stage's question. Refused by name
 //! until the slice that brings them: the engine's own questions, each with
 //! a record of its own (the recovery question, slice 4; a summary
-//! confirmation, 2c; Construction's checkpoints and a question about one
-//! unit of work, 5; Plan Approval, 11).
+//! confirmation of one unit of work and Construction's checkpoints, 5;
+//! Plan Approval, 11). An answer about one unit of work carries the unit.
 
 use focus_audit::read::block_field;
 use focus_js::text::{split_at_utf16, to_lower_case, trim};
@@ -153,9 +153,6 @@ pub fn answer(open: &dyn Fn() -> Result<Workflow>, args: &[String]) -> Result<Va
             bail!("--{flag} records {what}, and Focus does not run Plan Approval yet.");
         }
     }
-    if flags.given("unit").is_some() {
-        bail!("--unit records an answer about one unit of work, and Focus does not run units yet.");
-    }
     let wf = open()?;
     let rows = wf.events();
     let stage_node = wf.install.stage(stage);
@@ -168,7 +165,7 @@ pub fn answer(open: &dyn Fn() -> Result<Workflow>, args: &[String]) -> Result<Va
             Verb::Answer,
             &Plain {
                 stage,
-                unit: None,
+                unit: flags.get("unit"),
                 single: flags.get("single").is_some(),
                 options: None,
                 details: Some(said),
@@ -209,6 +206,11 @@ pub fn answer(open: &dyn Fn() -> Result<Workflow>, args: &[String]) -> Result<Va
             "\"{stage}\" runs per unit of work, and a unit's summary confirmation binds to the unit's own attempt: Focus does not run units yet."
         );
     }
+    if summary_checkpoint && flags.get("unit").is_some() {
+        bail!(
+            "--unit with --checkpoint summary-confirmation records one unit's summary confirmation, which binds to the unit's own attempt: Focus does not record it yet."
+        );
+    }
     let mut feedback: Option<String> = None;
     if summary_checkpoint && !reply::is_non_answer(Some(said)) {
         let Some((choice, rest)) = offered_choice_label(said, &summary::CHOICES) else {
@@ -228,6 +230,10 @@ pub fn answer(open: &dyn Fn() -> Result<Workflow>, args: &[String]) -> Result<Va
             "Cannot record reply {} because it represents a dismissed question, not a human answer. Re-present the question and wait for a real response before trying again.",
             reply::format_received_reply(Some(&details))
         );
+    }
+    let unit = flags.given("unit");
+    if unit.is_some() {
+        focus_lifecycle::unit::validate_live_unit_scope(&wf)?;
     }
     let summary_evidence = if summary_checkpoint {
         Some(summary::question_evidence(
@@ -249,6 +255,9 @@ pub fn answer(open: &dyn Fn() -> Result<Workflow>, args: &[String]) -> Result<Va
         if let Some(feedback) = &feedback {
             fields.push(("Feedback", re::replace(r"\s+", "g", feedback, " ")));
         }
+    }
+    if let Some(unit) = unit {
+        fields.push(("Unit", unit.to_owned()));
     }
     if flags.get("single") == Some("true") {
         fields.push(("Workflow", format!("single-stage:{stage}")));
@@ -328,7 +337,9 @@ pub fn answer(open: &dyn Fn() -> Result<Workflow>, args: &[String]) -> Result<Va
                 Ok(proved) => named = Some(proved),
                 Err(refusal) => bail!("{refusal}"),
             }
-        } else if let Some(inherited) = message::latest_decision_message_id(&wf, stage, None) {
+        } else if let Some(inherited) =
+            message::latest_decision_message_id(&wf, stage, flags.get("unit"))
+        {
             named = message::prove(&wf, &inherited, What::Answer).ok();
         }
     }
@@ -385,7 +396,7 @@ pub fn answer(open: &dyn Fn() -> Result<Workflow>, args: &[String]) -> Result<Va
         && !(presence::attended()
             && presence::human_turn_state(&wf, true, false) == TurnState::Answered)
     {
-        let late = message::messages_before_question(&wf, stage, None);
+        let late = message::messages_before_question(&wf, stage, flags.get("unit"));
         let why = if late.is_empty() {
             format!(
                 "Cannot record this answer because no new human reply has arrived for the question. Wait for the human to type an answer, then try again.{}",

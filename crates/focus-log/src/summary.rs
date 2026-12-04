@@ -64,12 +64,12 @@ pub(crate) enum Asked {
 }
 
 /// `answersSummaryQuestion`: whether the stage's latest recorded question
-/// is the summary's, and in which form. (Upstream narrows the questions to
-/// one unit of work when the answer names one; an answer about a unit is
-/// refused by name until slice 5.)
+/// is the summary's, and in which form; narrowed to one unit of work when
+/// the answer names one.
 pub(crate) fn answers_summary_question(
     rows: &[ShardEvent],
     stage: &str,
+    unit: Option<&str>,
     single: bool,
 ) -> Option<Asked> {
     let workflow = single.then(|| format!("single-stage:{stage}"));
@@ -79,6 +79,7 @@ pub(crate) fn answers_summary_question(
             row.event == "DECISION_RECORDED"
                 && block_field(&row.block, "Stage") == Some(stage)
                 && block_field(&row.block, "Workflow") == workflow.as_deref()
+                && unit.is_none_or(|unit| block_field(&row.block, "Unit") == Some(unit))
         })
         .collect();
     let latest: Vec<Option<Asked>> = crate::answer::maximal(&decisions)
@@ -197,7 +198,7 @@ pub(crate) fn refuse_plain(
     // choices for the summary, and then lets it through when no summary
     // question is open: only the open question decides.)
     let asked = match verb {
-        Verb::Answer => answers_summary_question(rows, &stage.slug, call.single),
+        Verb::Answer => answers_summary_question(rows, &stage.slug, call.unit, call.single),
         Verb::Decision => None,
     };
     let looks_like_summary = match verb {

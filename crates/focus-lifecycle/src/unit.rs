@@ -233,12 +233,7 @@ pub fn unit(wf: &Workflow, ask: Ask<'_>) -> Result<Value> {
         }
     }
 
-    // `validateLiveUnitScope`: without a team no checkout claims a unit.
-    if is_team_unit_ownership(&wf.read_state()?) {
-        bail!(
-            "Unit Ownership is team, and a team's unit is worked in the checkout that claimed it, checked against the claim registry: Focus does not run a team's units."
-        );
-    }
+    validate_live_unit_scope(wf)?;
     let held = wf.lock("recording a unit's step")?;
     let mut content = wf.read_state()?;
     let scope = get_field(&content, "Scope").unwrap_or_default();
@@ -407,4 +402,20 @@ pub fn unit(wf: &Workflow, ask: Ask<'_>) -> Result<Value> {
         "unit": unit,
         "timestamp": timestamp,
     }))
+}
+
+/// `validateLiveUnitScope`, as far as it is answered without a team: no
+/// checkout claims a unit, so any unit may be named. A project whose units
+/// a team owns is refused by name.
+///
+/// # Errors
+///
+/// The state file cannot be read; `Unit Ownership` is `team`.
+pub fn validate_live_unit_scope(wf: &Workflow) -> Result<()> {
+    if is_team_unit_ownership(&wf.read_state()?) {
+        bail!(
+            "Unit Ownership is team, and a team's unit is worked in the checkout that claimed it, checked against the claim registry: Focus does not run a team's units."
+        );
+    }
+    Ok(())
 }

@@ -7,8 +7,9 @@
 //! already answered it when it names one. The questions the engine
 //! pairs with a record of its own are refused by name until the slice that
 //! brings the record: a stage's summary confirmation (slice 2c), the
-//! verification command and the policy of Construction, and a question
-//! about one unit of work (slice 5), and Plan Approval (slice 11).
+//! verification command and the policy of Construction (slice 5), and
+//! Plan Approval (slice 11). A question about one unit of work carries the
+//! unit.
 
 use focus_js::text::trim;
 use focus_js::{Result, bail};
@@ -88,10 +89,11 @@ pub fn decision(open: &dyn Fn() -> Result<Workflow>, args: &[String]) -> Result<
             "--batch-file records the Plan Approval questions of several units of work at once, and Focus does not run Plan Approval yet."
         );
     }
-    if flags.given("unit").is_some() {
-        bail!(
-            "--unit records a question about one unit of work, and Focus does not run units yet."
-        );
+    // A question about one unit of work carries the unit. (`claimAttemptFields`
+    // adds the claim's generation only where a team claims units.)
+    let unit = flags.given("unit");
+    if unit.is_some() {
+        focus_lifecycle::unit::validate_live_unit_scope(&wf)?;
     }
     // The summary's question binds to the questions file the person reads:
     // its summary section still has its one `[Answer]:` line blank.
@@ -118,6 +120,9 @@ pub fn decision(open: &dyn Fn() -> Result<Workflow>, args: &[String]) -> Result<
     if let Some((questions_file, _)) = summary_evidence {
         fields.push(("Checkpoint", summary::CHECKPOINT.to_owned()));
         fields.push(("Questions File", questions_file));
+    }
+    if let Some(unit) = unit {
+        fields.push(("Unit", unit.to_owned()));
     }
     if flags.get("single") == Some("true") {
         fields.push(("Workflow", format!("single-stage:{stage}")));
