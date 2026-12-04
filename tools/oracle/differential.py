@@ -2772,7 +2772,8 @@ DEVIATIONS.update({
         "falls over, and the jump's error row written by both)",
     r"log/answer/\w+_not_ported":
         "what an answer may carry that focus has not ported: the engine's own questions (the recovery question, "
-        "slice 4; a summary confirmation, 2c; Construction's checkpoints and a unit of work, 5; Plan Approval, 11). "
+        "slice 4; a summary confirmation, 2c; Construction's checkpoints and one unit's summary confirmation, 5; "
+        "Plan Approval, 11). "
         "Upstream reads what each needs and records or refuses on its own terms; focus refuses each by name",
     r"log/review/request/unit_not_ported":
         "what a review may carry that focus has not ported: one unit's review (its claim, the plan of units, its "
@@ -2792,10 +2793,13 @@ DEVIATIONS.update({
         "a question the engine pairs with a record of its own: the verification command and the policy of "
         "Construction (slice 5), Plan Approval (slice 11). Upstream reads "
         "the flags each needs and records it; focus refuses the checkpoint by name",
-    r"log/decision/(unit|batch_file)_not_ported":
-        "a question about one unit of work, and the Plan Approval questions of several at once: upstream records "
-        "the unit with its claim (or refuses the batch on its own shape); focus refuses both flags by name, since "
-        "it runs no units yet",
+    r"log/decision/batch_file_not_ported":
+        "the Plan Approval questions of several units of work at once: upstream refuses the batch on its own "
+        "shape or records it; focus refuses the flag by name, since it runs no Plan Approval yet",
+    r"log/(decision|answer)/unit_of_a_team":
+        "a question or an answer about one unit in a project whose units a team owns: upstream checks the unit "
+        "against the scope stamp of the checkout that claimed it (none here, so it records the row as any other); "
+        "focus refuses the unit by name, as it refuses a team's units everywhere",
     r"log/decision/summary_checkpoint_(a_link|a_dangling_link|behind_a_link|second_name|a_folder)":
         "the questions file of a summary is hashed into the receipt a gate weighs. Upstream opens it by name, so "
         "it reads through a link, a linked directory or a second hard link, says of a link to nothing that the "
@@ -6137,7 +6141,11 @@ def log_checks():
     check_("decision/checkpoint_unknown", created(), [ask + ["--checkpoint", "nope"], ask + ["--checkpoint", "learnings"], ask + ["--checkpoint", "guard-recovery"], ask + ["--checkpoint", ""]])
     for checkpoint in ("verification-command", "construction-policy", "plan-approval"):
         check_(f"decision/checkpoint_{checkpoint.replace('-', '_')}_not_ported", created(), [ask + ["--checkpoint", checkpoint]])
-    check_("decision/unit_not_ported", created(), [ask + ["--unit", "api"]])
+    # A question about one unit of work carries the unit; the answers of that unit read it.
+    check_("decision/unit", created(), [ask + ["--unit", "api"], ask + ["--unit", "web", "--options", "a,b", "--rationale", "r", "--single"],
+                                        ["answers", "--stage", "intent-capture", "--unit", "api"], ["answers", "--stage", "intent-capture"]])
+    check_("decision/unit_of_a_team", created(CREATED_STATE + "- **Unit Ownership**: team\n"), [ask + ["--unit", "api"], ask])
+    check_("decision/unit_odd_names", created(), [ask + ["--unit", "a/b"], ask + ["--unit", " api "], ask + ["--unit", "--x"]])
     check_("decision/unit_empty", created(), [ask + ["--unit", ""]])
     check_("decision/batch_file_not_ported", created(), [ask + ["--batch-file", "b.json"]])
 
@@ -6153,6 +6161,7 @@ def log_checks():
     check_("decision/message", created(**sent("0000aaaa")), [named("0000aaaa"), ["decision", "--stage", "intent-capture", "--decision", "And the cache?", "--message", "0000aaaa"]])
     check_("decision/message_absent", created(**sent("0000aaaa")), [named("0000bbbb"), named("m-1"), named(""), named("0000AAAA"), named("0000aaaa.json"), named("../0000aaaa")])
     check_("decision/message_terminal", created(**sent("0000aaaa", session=None)), [named("0000aaaa")])
+    check_("decision/message_of_a_unit", created(**sent("0000aaaa")), [named("0000aaaa") + ["--unit", "api"], ["answer", "--stage", "intent-capture", "--details", "Postgres", "--unit", "api"]])
     check_("decision/message_with_turn", created(audit=CREATED_AUDIT + turn("0000aaaa"), **sent("0000aaaa")), [named("0000aaaa")])
     check_("decision/message_no_words", created(**sent("0000aaaa", words=None)), [named("0000aaaa")])
     check_("decision/message_empty_words", created(**sent("0000aaaa", words="")), [named("0000aaaa")])
@@ -6396,10 +6405,25 @@ def log_checks():
                                               ["--project-dir", "{P}", "answer", "--stage", "intent-capture", "--details", "Chose", "Option"]])
     check_("answer/no_workflow", CLONE, [reply])
     check_("answer/unknown_checkpoint", asked, [reply + ["--checkpoint", "nope"], reply + ["--checkpoint", "learnings"], reply + ["--checkpoint", ""]])
-    for flag, value in (("override", "because"), ("override-file", "o.txt"), ("batch-file", "b.json"), ("unit", "api")):
+    for flag, value in (("override", "because"), ("override-file", "o.txt"), ("batch-file", "b.json")):
         check_(f"answer/{flag.replace('-', '_')}_not_ported", asked, [reply + [f"--{flag}", value]])
     for checkpoint in ("guard-recovery", "verification-command", "construction-policy", "plan-approval"):
         check_(f"answer/checkpoint_{checkpoint.replace('-', '_')}_not_ported", asked, [reply + ["--checkpoint", checkpoint]])
+    # An answer about one unit of work carries the unit: the question it answers, the message it inherits and the
+    # messages that came before the question are that unit's.
+    unit_reply = reply + ["--unit", "api"]
+    check_("answer/unit", told(Q(1, "For api?", "**Unit**: api"), H(2)), [unit_reply, ["answers", "--stage", "intent-capture", "--unit", "api"]])
+    check_("answer/unit_empty", asked, [reply + ["--unit", ""]])
+    check_("answer/unit_of_another_units_question", told(Q(1, "For web?", "**Unit**: web"), H(2)), [unit_reply, ["answers", "--stage", "intent-capture", "--unit", "web"]])
+    check_("answer/unit_of_a_team", told(Q(1, "For api?", "**Unit**: api"), H(2), state=CREATED_STATE + "- **Unit Ownership**: team\n"), [unit_reply, reply])
+    check_("answer/unit_message_inherited", told(Q(1, "For api?", "**Unit**: api", "**Message Id**: 0000aaaa"), Q(2, "For web?", "**Unit**: web"), **sent("0000aaaa")),
+           [unit_reply, reply + ["--unit", "web"]])
+    check_("answer/unit_message_inherited_by_the_stage", told(Q(1, "For api?", "**Unit**: api", "**Message Id**: 0000aaaa"), Q(2, "For web?", "**Unit**: web"), **sent("0000aaaa")),
+           [reply])
+    check_("answer/unit_late_question", told(H(1, "**Message Id**: 0000aaaa"), A(2, "an earlier answer"), Q(5, "For api?", "**Unit**: api"), **sent("0000aaaa", at=T(1))),
+           [unit_reply, reply + ["--unit", "web"]])
+    check_("answer/unit_summary_not_ported", asked, [reply + ["--unit", "api", "--checkpoint", "summary-confirmation", "--questions-file", "q-questions.md"],
+                                                     reply + ["--unit", "", "--checkpoint", "summary-confirmation", "--questions-file", "q-questions.md"]])
     # The reply an answer needs: one that has answered nothing yet. One reply answers every question that was open
     # when it arrived; a command to the engine is no reply; with the guard off, or unattended, each says so.
     check_("answer/replied", asked, [reply, reply])
@@ -6535,6 +6559,9 @@ def log_checks():
     check_("answer/summary_question_in_another_shard", created(owing, CREATED_AUDIT + Q(1, "Which database?") + H(3), **other(plain_q(2))), [replied("Looks correct")])
     check_("answer/summary_question_tied_with_another", created(owing, CREATED_AUDIT + Q(2, "Which database?") + H(3), **other(plain_q(2))), [replied("Looks correct")])
     check_("answer/summary_question_of_a_unit", created(owing, CREATED_AUDIT + Q(1, "Does this look right?", "**Options**: Looks correct,Request changes", "**Unit**: api") + H(2)), [replied("Looks correct")])
+    # The summary question asked of one unit is that unit's: an answer about another unit is not to it.
+    check_("answer/summary_question_of_another_unit", created(owing, CREATED_AUDIT + Q(1, "Does this look right?", "**Options**: Looks correct,Request changes", "**Unit**: web") + H(2)),
+           [replied("Looks correct", "--unit", "api"), replied("Looks correct", "--unit", "web")])
     check_("answer/summary_question_single_stage", created(owing, CREATED_AUDIT + Q(1, "Does this look right?", "**Options**: Looks correct,Request changes", "**Workflow**: single-stage:intent-capture") + H(2)),
            [replied("Looks correct"), replied("Looks correct", "--single")])
     check_("answer/summary_question_open_no_state_file", created(audit=CREATED_AUDIT + summary_q + H(2), **{f"{CREATED_DIR}/aidlc-state.md": None}), [replied("Looks correct")])

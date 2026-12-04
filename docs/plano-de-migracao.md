@@ -1962,7 +1962,7 @@ Sem trabalho selecionado nada é escrito: a linha cairia na raiz dos registos do
 | --- | --- |
 | A pasta das perguntas protegidas atrás de um link: o original recusa com a frase da cadeia de links (`… is a symlink, and no path component may be a symlink here`), e Focus dizia a outra, a de um link no caminho. O defeito estava em `main` desde M4, em `gate-start`, sem check que o visse | `withdraw_protected_questions` usa a recusa da cadeia. Um check novo em `gates` compara-o |
 | O marcador de autoatribuição cortava a frase do texto original com as posições medidas no texto mascarado. O original mascara cada unidade UTF-16 com um espaço; Focus mascarava cada carácter, e media em bytes: com um carácter não ASCII entre aspas antes da frase, a frase saía deslocada, e o corte podia cair a meio de um carácter (um pânico, num `reject` com feedback da pessoa). Também em `main` desde M4 | A máscara passa a ter um espaço por unidade, e a frase é cortada do original pelas unidades que a máscara conta. Dois passos de um check de `log` têm aspas com acentos e emoji antes da frase |
-| Com `--unit`, o original grava a pergunta com a unit e a tentativa do claim, sem validar nada num trabalho que não tem units | Focus recusa o flag pelo nome (desvio): units são a fatia 5 |
+| Com `--unit`, o original grava a pergunta com a unit e a tentativa do claim, sem validar nada num trabalho que não tem units | Focus recusava o flag pelo nome (desvio). Levantado na fatia 5k-i: a pergunta leva a unit; num projeto em que uma equipa é dona das units recusa-se pelo nome |
 | O subcomando é sempre o primeiro argumento depois de tirado `--project-dir`: uma palavra antes dele faz dela o subcomando, e a recusa de valores partidos não chega a correr | Três passos escritos para a recusa nunca lá chegavam (davam "Unknown subcommand", igual nos dois). A mutação mostrou-o; foram trocados por passos que chegam |
 | O diferencial acrescenta `--project-dir` no fim de cada passo: nenhum passo acabava nas palavras soltas de um valor | Um check cujos passos nomeiam o projeto primeiro, para nada vir depois |
 
@@ -1983,7 +1983,7 @@ Sem trabalho selecionado nada é escrito: a linha cairia na raiz dos registos do
 | --- | --- | --- |
 | `review` (`answers` e `answer` deixaram de o ser com a 2b, `link` com a 2d) | Corre-o | Recusa pelo nome até à fatia 2e |
 | `--checkpoint summary-confirmation`, `verification-command`, `construction-policy`, `plan-approval` | Lê os flags que cada um pede e grava a pergunta com o seu registo | Recusa o checkpoint pelo nome (fatias 2c, 5 e 11) |
-| `--unit` e `--batch-file` | Grava a unit com o seu claim; recusa o lote pela sua forma | Recusa os dois flags pelo nome (fatias 5 e 11) |
+| `--unit` e `--batch-file` | Grava a unit com o seu claim; recusa o lote pela sua forma | Recusa os dois flags pelo nome (fatias 5 e 11). `--unit` levantado na fatia 5k-i |
 | Uma pergunta simples com as duas escolhas do sumário, numa stage que deve uma confirmação de sumário | Recusa com os dois comandos que gravam um sumário | Recusa pelo nome: esses comandos são a fatia 2c |
 
 ### Fatia 2a, segunda parte: a prova de uma mensagem
@@ -3817,7 +3817,8 @@ A fatia junta coisas de tamanhos muito diferentes: verbos de `state` que não t�
 | 5h. A fonte de uma unit, sem ler ficheiros | O caminho de uma claim como o manifesto o guarda, o que uma claim cobre, a parte de uma listagem que é da unit, a fingerprint que liga essa parte aos bytes do manifesto, e o texto de um snapshot dela lido de volta. Funções, sob o oráculo | Nada ainda: é o que o leitor do manifesto, os recibos de revisão de uma unit e os checkpoints leem | Feita (abaixo) |
 | 5i. O leitor do manifesto de fonte de uma unit | `readUnitSourceManifest`: o ficheiro lido estritamente, cada claim pesada contra o repositório onde está (os repositórios do trabalho, as exclusões do engine, o que o git ignora e o que `HEAD` segue, para onde os links levam). Função, sob o oráculo | Nada ainda: é o que os snapshots de uma unit, os recibos de revisão de uma unit e os checkpoints leem | Feita (abaixo) |
 | 5j. Os snapshots da fonte de uma unit | `writeUnitSourceSnapshot` e `readUnitSourceSnapshot`: a listagem que as claims de uma unit cobrem, sob uma primeira linha que liga os bytes do manifesto, escrita duas vezes (no registo, ao lado do manifesto, e na pasta do engine) e lida de volta só quando os bytes são os que o fingerprint nomeia. Funções, sob o oráculo | Nada ainda: é o que os recibos de revisão de uma unit e os checkpoints leem | Feita (abaixo) |
-| 5k em diante | `log review --unit` e as perguntas e respostas de uma unit, com os recibos por unit na admissão, no congelamento e no brief; `construction-checkpoints` (o que um checkpoint de unit prova e quem o aprovou) e, com ele, uma stage de Construction em `advance` e nos gates; `bolt` sem worktree (verificar, perguntar, aprovar e rejeitar um checkpoint) | O limite 1 de M3 | Por fazer, por esta ordem (cada uma lê a anterior); parte-se quando lá chegar |
+| 5k-i. As perguntas e respostas de uma unit | `log decision --unit` e `log answer --unit`: a linha leva a unit, e a resposta é à pergunta dessa unit (a mensagem que herda, as que chegaram antes da pergunta, a pergunta do sumário que tem aberta) | A recusa dos dois flags pelo nome | Feita (abaixo) |
+| 5k-ii em diante | `log review --unit`, com os recibos por unit na admissão, no congelamento e no brief; `construction-checkpoints` (o que um checkpoint de unit prova e quem o aprovou) e, com ele, uma stage de Construction em `advance` e nos gates; `bolt` sem worktree (verificar, perguntar, aprovar e rejeitar um checkpoint) | O limite 1 de M3 | Por fazer, por esta ordem (cada uma lê a anterior); parte-se quando lá chegar |
 
 ### Fatia 5a: `lookup`, `acknowledge-compaction` e `practices-event`
 
@@ -4161,6 +4162,36 @@ O que o git responde guarda-se só para esta leitura: uma leitura seguinte vê `
 | Corpus, tudo | 90 304 casos em 98 tipos; os outros 97 saem como estavam |
 | Mutação | 14 mutantes, 14 apanhados |
 | `cargo test` | Um teste novo no módulo (as duas cópias e a leitura); o teste do corpus de `focus-lifecycle` ganhou os mínimos do tipo |
+
+### Fatia 5k-i: as perguntas e respostas de uma unit
+
+**O que existe.** `log decision --unit <unit>` e `log answer --unit <unit>` (`handleDecision`, `handleAnswer`) deixaram de ser recusados pelo nome. A linha `DECISION_RECORDED` ou `QUESTION_ANSWERED` leva `Unit` antes de `Workflow`, como no original. Uma resposta sobre uma unit é à pergunta dessa unit: a mensagem que herda é a da última pergunta da unit (`latestDecisionMessageId`), as mensagens que chegaram antes da pergunta são contadas contra a pergunta da unit (`messagesBeforeQuestion`), e a pergunta do sumário que tem aberta é a da unit (`answersSummaryQuestion`, para a recusa de uma resposta simples ao sumário). `log answers --unit` já lia as perguntas e respostas de uma unit.
+
+`focus-lifecycle::unit::validate_live_unit_scope` (`validateLiveUnitScope`, até onde se responde sem equipa) passou a ser uma função que `state unit` e as duas linhas usam: sem equipa nenhuma checkout reclama uma unit, e qualquer unit se pode nomear. `claimAttemptFields` só acrescenta a geração do claim onde uma equipa reclama units, e por isso não acrescenta nada aqui.
+
+**Decisões.**
+
+| Decisão | Porquê |
+| --- | --- |
+| Uma unit vazia (`--unit ""`) não grava `Unit`, mas estreita as perguntas a uma unit vazia (nenhuma) quando a resposta procura a pergunta | É o que o original faz: grava pela verdade do valor e filtra pela sua presença |
+| A unit não é validada como nome | O original grava o texto que lhe dão (`a/b`, ` api `); o diferencial confirma |
+
+**Desvios deliberados.**
+
+| Entrada | Original | Focus |
+| --- | --- | --- |
+| Uma pergunta ou uma resposta sobre uma unit num projeto em que uma equipa é dona das units (`Unit Ownership: team`) | Verifica a unit contra o carimbo de âmbito da checkout que a reclamou; sem carimbo grava a linha como qualquer outra | Recusa pelo nome, como recusa as units de uma equipa em todo o lado |
+| `answer --unit` com `--checkpoint summary-confirmation` | Liga a confirmação do sumário à tentativa e à autorização da própria unit | Recusa pelo nome até a confirmação do sumário de uma unit ser portada |
+
+**O que a mutação encontrou.** 9 mutantes sobre o código novo (a unit fora da linha, depois de `Workflow`, uma unit vazia gravada, as três leituras estreitadas sem a unit, o filtro da pergunta do sumário tirado). 7 apanhados à primeira; 2 eram um buraco, fechado com uma verificação: a pergunta do sumário feita a uma unit não é a pergunta aberta de outra (`answer/summary_question_of_another_unit`).
+
+**Verificado.**
+
+| Verificação | Resultado |
+| --- | --- |
+| Diferencial, `log/decision/*unit*`, `log/answer/*unit*` e `log/answers/*unit*` | 22 verificações: 18 iguais, 4 desvios declarados, 0 diferentes. A pergunta de uma unit gravada e lida por `answers`, com opções, rationale e `--single`, com a mensagem que já a respondeu, nomes estranhos e vazio; a resposta de uma unit, à pergunta de outra unit, a mensagem herdada da pergunta da unit e não da stage, a pergunta feita depois da mensagem, a pergunta do sumário de outra unit; os dois desvios |
+| Diferencial, `log/decision/*`, `log/answer/*` e `log/answers/*` | 0 diferentes |
+| `cargo test` | Dois testes novos em `crates/focus-cli/tests/log.rs` (a pergunta leva a unit; o desvio da equipa); os testes das recusas pelo nome perderam `--unit` e ganharam o sumário de uma unit |
 
 ### O que M4 não levantou
 

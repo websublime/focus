@@ -438,8 +438,8 @@ fn a_handoff_by_the_projects_name_and_one_with_a_second_name() {
 }
 
 /// Deliberate deviation. What an answer may carry that Focus has not
-/// ported: the engine's own questions, a unit of work, the summary of a
-/// stage that runs per unit. Upstream reads what each needs; Focus refuses
+/// ported: the engine's own questions, one unit's summary confirmation, the
+/// summary of a stage that runs per unit. Upstream reads what each needs; Focus refuses
 /// each by name and records nothing.
 #[test]
 fn the_answers_that_are_not_ported_are_refused_by_name() {
@@ -485,8 +485,15 @@ fn the_answers_that_are_not_ported_are_refused_by_name() {
             format!("--batch-file records the Plan Approval choices of several units of work at once, {plan}"),
         ),
         (
-            with(&["--unit", "api"]),
-            "--unit records an answer about one unit of work, and Focus does not run units yet.".to_owned(),
+            with(&[
+                "--unit",
+                "api",
+                "--checkpoint",
+                "summary-confirmation",
+                "--questions-file",
+                "x-questions.md",
+            ]),
+            "--unit with --checkpoint summary-confirmation records one unit's summary confirmation, which binds to the unit's own attempt: Focus does not record it yet.".to_owned(),
         ),
         (
             vec![
@@ -509,8 +516,8 @@ fn the_answers_that_are_not_ported_are_refused_by_name() {
 }
 
 /// Deliberate deviation. A question the engine pairs with a record of its
-/// own (Construction's checkpoints, Plan Approval), a question about one
-/// unit of work and a batch of Plan Approval questions: upstream records
+/// own (Construction's checkpoints, Plan Approval) and a batch of Plan
+/// Approval questions: upstream records
 /// each with what it needs; Focus refuses each by name until the slice that
 /// brings it, and records nothing.
 #[test]
@@ -530,10 +537,6 @@ fn the_questions_that_are_not_ported_are_refused_by_name() {
             "--checkpoint plan-approval records the Plan Approval question, and Focus does not run Plan Approval yet.",
         ),
         (
-            vec!["--unit", "api"],
-            "--unit records a question about one unit of work, and Focus does not run units yet.",
-        ),
-        (
             vec!["--batch-file", "b.json"],
             "--batch-file records the Plan Approval questions of several units of work at once, and Focus does not run Plan Approval yet.",
         ),
@@ -551,6 +554,59 @@ fn the_questions_that_are_not_ported_are_refused_by_name() {
         ledger.ends_with("**Event**: DECISION_RECORDED\n**Stage**: intent-capture\n**Decision**: Which database?\n**Options**: Postgres,SQLite\n\n---\n"),
         "{ledger}"
     );
+    let _ = fs::remove_dir_all(root);
+}
+
+/// A question and an answer about one unit of work carry the unit, and the
+/// answer is to that unit's question.
+#[test]
+fn a_units_question_and_answer_carry_the_unit() {
+    let root = project("unit-question");
+    let output = log(&root, &asking(&["--unit", "api"]));
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        "{\"emitted\":\"DECISION_RECORDED\",\"stage\":\"intent-capture\"}\n"
+    );
+    let ledger = fs::read_to_string(root.join(RECORD).join("audit/laptop-abc123.md")).unwrap();
+    assert!(
+        ledger.ends_with("**Decision**: Which database?\n**Unit**: api\n\n---\n"),
+        "{ledger}"
+    );
+    let _ = fs::remove_dir_all(root);
+}
+
+/// Deliberate deviation. A question or an answer about one unit, in a
+/// project whose units a team owns: upstream checks the unit against the
+/// scope stamp of the checkout that claimed it, and with none records the
+/// row as any other. Focus refuses the unit by name, as it refuses a team's
+/// units everywhere, and records nothing.
+#[test]
+fn a_teams_unit_is_refused_by_name_in_a_question_and_an_answer() {
+    let root = project("unit-team");
+    write(
+        &root,
+        &format!("{RECORD}/focus-state.md"),
+        &format!("{STATE}- **Unit Ownership**: team\n"),
+    );
+    let team = "Unit Ownership is team, and a team's unit is worked in the checkout that claimed it, checked against the claim registry: Focus does not run a team's units.";
+    assert_eq!(refusal(&root, &asking(&["--unit", "api"])), team);
+    assert_eq!(
+        refusal(
+            &root,
+            &[
+                "answer",
+                "--stage",
+                "intent-capture",
+                "--details",
+                "Postgres",
+                "--unit",
+                "api"
+            ]
+        ),
+        team
+    );
+    let ledger = fs::read_to_string(root.join(RECORD).join("audit/laptop-abc123.md")).unwrap();
+    assert!(!ledger.contains("DECISION_RECORDED"), "{ledger}");
     let _ = fs::remove_dir_all(root);
 }
 
