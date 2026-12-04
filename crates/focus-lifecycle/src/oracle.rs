@@ -627,8 +627,8 @@ fn pending_answers(
         }
     }
     // (A unit of a per-unit stage that writes the workspace also binds the
-    // unit's source, which is asked of a stage run by itself: the other is
-    // a later slice's.)
+    // unit's source: these are asked of a stage run by itself, and the unit's
+    // own binding is asked below.)
     let options = Asked {
         require_required_artifacts: asked.require_required_artifacts,
         merged_bolt_units: asked.merged_bolt_units,
@@ -738,7 +738,93 @@ fn pending_answers(
     )
     .ok()
     .flatten();
-    json!({
+    // A unit's request of a per-unit stage that writes the workspace binds
+    // the unit's own source too: asked of none, of the source its manifest
+    // claims now, of one that could not be bound and of another; and once
+    // more of another as a stage run by itself, which binds none.
+    let unit_bound = binds.then(|| {
+        let unit_name = unit.unwrap_or_default();
+        let now_unit = crate::unit_source::read_manifest(wf, &stage.slug, unit_name)
+            .ok()
+            .map(|manifest| match &source {
+                None => "unbindable".to_owned(),
+                Some(source) => focus_evidence::source::unit::fingerprint(
+                    &source.listing,
+                    &manifest.model,
+                    &manifest.raw_bytes_sha256,
+                )
+                .unwrap_or_default(),
+            });
+        let alone = Asked {
+            single: false,
+            ..options
+        };
+        let mut said = match &now_unit {
+            None => "-".to_owned(),
+            Some(value) if *value == now => "=".to_owned(),
+            Some(_) => String::new(),
+        };
+        for unit_source in [
+            None,
+            Some(now_unit.clone().unwrap_or_else(|| elsewhere.clone())),
+            Some("unbindable".to_owned()),
+            Some(elsewhere.clone()),
+        ] {
+            let other = unit_source.as_deref() == Some(elsewhere.as_str());
+            let binding = RequestBinding {
+                source_fingerprint: writes.then(|| now.clone()),
+                unit_source_fingerprint: unit_source,
+                ..bindings[0].clone()
+            };
+            let mut givens = vec![
+                Asked {
+                    source_state: Some(source.as_ref()),
+                    ..alone
+                },
+                Asked {
+                    source_state: Some(None),
+                    ..alone
+                },
+                alone,
+            ];
+            if other {
+                givens.push(Asked {
+                    source_state: Some(source.as_ref()),
+                    single: true,
+                    ..alone
+                });
+            }
+            for given in givens {
+                match pending_request_currency(wf, stage, unit, &binding, given) {
+                    Ok(got) => said.push_str(&bits(&[
+                        got.request_current,
+                        got.readable,
+                        got.modern_verdict_binding,
+                    ])),
+                    Err(_) => said.push('!'),
+                }
+            }
+            let asked_of = attempt(vec![1.0], vec![(1.0, waiting(&binding, false))]);
+            let taken = Asked {
+                source_state: Some(source.as_ref()),
+                ..alone
+            };
+            match pending_review_request_status(wf, stage, unit, &asked_of, taken) {
+                Ok(Some(status)) => said.push_str(&format!(
+                    "/{};",
+                    bits(&[
+                        status.request_current,
+                        status.retryable,
+                        status.verdict_recordable,
+                        status.replaceable,
+                    ])
+                )),
+                _ => said.push_str("/!;"),
+            }
+        }
+        said
+    });
+    let mut out = json!({
         "currency": currency,
         "status": status,
         "none": none.map(|status| status.iteration),
@@ -752,7 +838,11 @@ fn pending_answers(
                 status.replaceable,
             ])
         )),
-    })
+    });
+    if let Some(said) = unit_bound {
+        out["unit"] = json!(said);
+    }
+    out
 }
 
 /// Whether a stage's outputs descend from a current summary confirmation,
@@ -1523,6 +1613,38 @@ fn review_receipts_case(wf: &Workflow, case: &Value) -> Value {
                 source,
             );
         }
+        // A unit's own source as its review binds it, `{USRC:<unit>}`: the
+        // listing its manifest claims, kept as a request keeps it (or
+        // `unbindable`, or no fingerprint when the manifest is not one).
+        let bound: Vec<&str> = case["unit_source"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect();
+        for unit in case["units"].as_array().into_iter().flatten() {
+            let unit = unit.as_str().unwrap_or_default();
+            if !bound.contains(&unit) {
+                continue;
+            }
+            let value = match crate::unit_source::read_manifest(&scratch, slug, unit) {
+                Err(_) => none.clone(),
+                Ok(manifest) => match &taken {
+                    None => "unbindable".to_owned(),
+                    Some(source) => focus_evidence::source::snapshot::write_unit_snapshot(
+                        &scratch.layout,
+                        &scratch.selection,
+                        slug,
+                        unit,
+                        &source.listing,
+                        &manifest.model,
+                        &manifest.raw_bytes_sha256,
+                    )
+                    .map_err(|refusal| refusal.to_string())?,
+                },
+            };
+            filled.push((format!("{{USRC:{unit}}}"), value));
+        }
         let source = taken.as_ref().map_or_else(
             || "unbindable".to_owned(),
             |source| source.fingerprint.clone(),
@@ -1820,7 +1942,15 @@ fn review_receipts_case(wf: &Workflow, case: &Value) -> Value {
                 .collect::<Vec<_>>(),
             "read": got.change_control_read,
             // What only the reading of a unit's own source fills.
-            "unit_source": [0, 0, 0],
+            "unit_source": {
+                "claims": got.fresh_unit_claims.iter().map(|(unit, model)| {
+                    let mut claims: Vec<&String> = model.claims.iter().collect();
+                    claims.sort_by(|a, b| focus_js::order::cmp_utf16(a, b));
+                    json!([unit, claims, model.prefixes])
+                }).collect::<Vec<_>>(),
+                "attributed": keys(&got.unit_source_attributed),
+                "moved": got.unit_source_moved.iter().map(|(unit, at)| json!([unit, progress(Some(at))])).collect::<Vec<_>>(),
+            },
         }))
     })();
     let shown_root = root.to_string_lossy().into_owned();

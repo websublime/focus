@@ -12,25 +12,28 @@
 //! not one to replace, since putting the file back can make it current
 //! again.
 //!
-//! # What is not here yet
-//!
 //! A unit of a per-unit stage that writes the workspace also binds the
-//! unit's own source (`readUnitSourceManifest`, `unitSourceFingerprint`).
-//! That is slice 5: until then such a request is refused by name, unless
-//! the stage is run by itself, which binds no unit source.
+//! unit's own source (`readUnitSourceManifest`, `unitSourceFingerprint`),
+//! unless the stage is run by itself: a manifest that cannot be read leaves
+//! the request neither current nor readable, and one with no unit source
+//! recorded is not a modern binding.
 
 use std::collections::BTreeSet;
 
 use focus_evidence::review::{self, RequestBinding};
+use focus_evidence::source::manifest::Unread;
+use focus_evidence::source::raw::current_form;
 use focus_evidence::source::snapshot::UNBINDABLE;
 use focus_evidence::source::state::{same_workspace_source, workspace_source_state};
+use focus_evidence::source::unit;
 use focus_evidence::source::walk::{Options, Stop, WorkspaceSource};
 use focus_graph::runtime::Stage;
-use focus_js::{Result, bail};
+use focus_js::{EngineError, Result, bail};
 
 use crate::review_artifacts::{self, appended_after_request, request_artifacts_current};
 use crate::review_attempt::Accounting;
 use crate::stage;
+use crate::unit_source;
 use crate::workflow::Workflow;
 
 /// What the currency of a request is asked with.
@@ -84,8 +87,8 @@ pub fn current_source(wf: &Workflow) -> Result<Option<WorkspaceSource>> {
 ///
 /// # Errors
 ///
-/// As [`current_source`]; and the request is of a unit of a per-unit stage
-/// that writes the workspace, whose unit source is not read yet.
+/// As [`current_source`]; and the unit's manifest is behind something Focus
+/// does not read.
 pub fn pending_request_currency(
     wf: &Workflow,
     stage: &Stage,
@@ -112,7 +115,7 @@ pub fn pending_request_currency(
     let mut readable = true;
     let mut request_current =
         request_artifacts_current(binding, &snapshot) || appended_after_request(binding, &snapshot);
-    let modern_verdict_binding = review::binding_is_modern(binding, writes_workspace);
+    let mut modern_verdict_binding = review::binding_is_modern(binding, writes_workspace);
     if writes_workspace {
         let taken;
         let source = match asked.source_state {
@@ -132,12 +135,42 @@ pub fn pending_request_currency(
         {
             request_current = false;
         }
-        if unit.is_some() && stage::has_unit_marker(stage) && !asked.single {
-            bail!(
-                "A review request of unit \"{}\" in \"{}\" binds the unit's own source, and Focus does not read that yet (units arrive with a later slice).",
-                unit.unwrap_or_default(),
-                stage.slug
-            );
+        // A unit's request binds the unit's own source too: the listing
+        // its manifest claims now, against the one the request recorded.
+        if let Some(unit) = unit
+            && stage::has_unit_marker(stage)
+            && !asked.single
+        {
+            match unit_source::read_manifest(wf, &stage.slug, unit) {
+                Err(Unread::NotPorted(what)) => bail!(
+                    "The source manifest of unit \"{unit}\" in \"{}\" is behind {what}, and Focus does not read that yet: whether its review request still stands cannot be told.",
+                    stage.slug
+                ),
+                Err(Unread::Failed(error)) => return Err(error),
+                Err(Unread::Refused(_)) => {
+                    request_current = false;
+                    modern_verdict_binding = false;
+                    readable = false;
+                }
+                Ok(manifest) => {
+                    let current_unit_source = match source {
+                        None => UNBINDABLE.to_owned(),
+                        Some(source) => unit::fingerprint(
+                            &source.listing,
+                            &manifest.model,
+                            &manifest.raw_bytes_sha256,
+                        )
+                        .map_err(EngineError::new)?,
+                    };
+                    match &binding.unit_source_fingerprint {
+                        Some(recorded) if current_unit_source != current_form(recorded) => {
+                            request_current = false;
+                        }
+                        Some(_) => {}
+                        None => modern_verdict_binding = false,
+                    }
+                }
+            }
         }
     }
     Ok(Currency {

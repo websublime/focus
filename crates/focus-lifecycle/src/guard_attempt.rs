@@ -348,9 +348,8 @@ pub fn guard_attempt_state(
                     }),
                     merged_bolt_units: Some(&merged),
                     // (Upstream does not say here that a stage is run by
-                    // itself. Where that would matter, a unit's request in
-                    // a stage that writes code, the receipts have refused
-                    // the unit's own source one reader earlier.)
+                    // itself: a unit's request in a stage that writes code
+                    // is weighed against the unit's own source.)
                     single: false,
                     source_state,
                 },

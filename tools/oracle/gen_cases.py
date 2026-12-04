@@ -6995,6 +6995,16 @@ for source in ({}, {"src/main.ts": "export {};\n"}, {"src/main.ts": "export {};\
         for unit in (None, "api"):
             rv_fixed("code-generation", RV_PLAN, state=state, unit=unit, source=source)
             rv_fixed("code-generation", {rel: text + "\n## Review\n\nVerdict: READY\n" for rel, text in RV_PLAN.items()}, state=state, unit=unit, source=source)
+# A unit's request binds the unit's own source as well: the source its manifest claims, a manifest that cannot be read,
+# a source that cannot be walked.
+RV_SRC = {"src/a.ts": "a\n", "src/lib/b.ts": "b\n", "web/x.ts": "x\n"}
+RV_MANIFEST = f"{RV_RECORD}/construction/api/code-generation/source-manifest.json"
+for manifest in (None, json.dumps({"stage": "code-generation", "unit": "api", "version": 1, "writes": [{"path": "src/a.ts"}, {"path": "src/lib/"}]}),
+                 json.dumps({"stage": "code-generation", "unit": "api", "version": 1, "writes": []}), "{",
+                 json.dumps({"stage": "code-generation", "unit": "web", "version": 1, "writes": []})):
+    for source in (RV_SRC, {**RV_SRC, ".aidlc-source-paths.json": "{"}, {}):
+        files = dict(RV_PLAN, **({RV_MANIFEST: manifest} if manifest is not None else {}))
+        rv_fixed("code-generation", files, state=rv_state("feature", ""), unit="api", source=source)
 
 # --- The source a decision reads now (M5, slice 3b-ii) ----------------------
 #
@@ -7754,6 +7764,8 @@ class FrStory:
                 "patch": {"reviewer": RA_REVIEWER, **(patch or {})}, "class": cls, "env": env or {}, "keep": keep}
         if posix:
             case["posix"] = True
+        if getattr(self, "unit_source", None):
+            case["unit_source"] = self.unit_source
         return case
 
 
@@ -7867,6 +7879,121 @@ for _ in range(40 * scale):
     elif fr.random() < 0.2:
         story.after["source"][".aidlc-source-paths.json"] = "{"
     story.add(fr_state(fr.choice(FR_POLICIES), units="x] units-generation — EXECUTE", more=fr.choice(FR_WALKS)), patch={**fr_patch(), "workspace_requires": True}, keep=fr.random() < 0.5)
+
+# Unit by unit in a stage that writes the workspace, each verdict bound to the unit's own source (`{USRC:<unit>}`): the
+# listing its manifest claims, kept as the request kept it. Then the claimed source moves, or a path appears under a
+# claim, or the manifest changes or goes, or the snapshot goes. A unit's snapshot can be one laid here over an older
+# source, so that a newer review of the same paths saw them as they are now.
+FU_SOURCE = {"src/a.ts": "a\n", "src/b.ts": "b\n", "src/lib/c.ts": "c\n", "web/x.ts": "x\n", "README.md": "# Project\n"}
+FU_WRITES = {"api": [[{"path": "src/a.ts"}, {"path": "src/lib/"}, {"path": "src/new.ts"}]] * 3 + [[{"path": "src/"}], [{"path": "src/b.ts"}], []],
+             "web": [[{"path": "web/"}]] * 3 + [[{"path": "src/"}], [{"path": "src/a.ts"}, {"path": "web/x.ts"}]]}
+
+
+def fu_manifest(unit, writes):
+    return json.dumps({"stage": "code-generation", "unit": unit, "version": 1, "writes": writes})
+
+
+def fu_snapshot(story, unit, manifest, writes, older):
+    """A unit's snapshot over the source as it was before `older` moved it, laid where a request keeps it; and the
+    fingerprint a row binds it by."""
+    source = {**FU_SOURCE, **older}
+    files = [w["path"] for w in writes if not w["path"].endswith("/")]
+    folders = [w["path"] for w in writes if w["path"].endswith("/")]
+    rows = sorted(f"\t{rel}\t100644\t{hashlib.sha256(text.encode('utf-8')).hexdigest()}\n" for rel, text in source.items()
+                  if text is not None and (rel in files or any(rel.startswith(folder) for folder in folders)))
+    content = f"manifest\t{hashlib.sha256(manifest.encode('utf-8')).hexdigest()}\t-\n" + "".join(rows)
+    digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
+    story.files[f"{RV_RECORD}/.aidlc-engine/source-review/code-generation/unit-{unit}-{digest[:12]}.tsv"] = content
+    return "sha256:" + digest
+
+
+# (A stream of its own, lent to the stories' helpers, so the cases after these stay as they were.)
+fr, fr_kept = random.Random(seed * 7919 + 63), fr
+for _ in range(70 * scale):
+    story = FrStory("code-generation", per_unit=True, two=False)
+    story.source = dict(FU_SOURCE)
+    story.unit_source = []
+    fr_baseline(story)
+    manifests = {}
+    for unit in fr.sample(FR_UNITS, fr.choice([1, 2, 2, 2])):
+        writes = fr.choice(FU_WRITES[unit])
+        manifest = fu_manifest(unit, writes) if fr.random() < 0.92 else fr.choice(["{", fu_manifest(unit, [{"path": "../x"}])])
+        manifests[unit] = (manifest, writes)
+        story.files[f"{RV_RECORD}/construction/{unit}/code-generation/source-manifest.json"] = manifest
+        roll = fr.random()
+        if roll < 0.6:
+            story.unit_source.append(unit)
+            bound = "{USRC:%s}" % unit
+        elif roll < 0.8:
+            bound = fu_snapshot(story, unit, manifest, writes, fr.choice([{"src/a.ts": "old a\n"}, {"src/lib/c.ts": None}, {"src/lib/d.ts": "d\n"},
+                                                                          {"web/x.ts": "old x\n", "src/b.ts": "old b\n"}]))
+        else:
+            bound = fr.choice(["unbindable", "sha256:" + "a" * 64, "sha256:" + "A" * 64, None])
+        fr_passes(story, unit=unit, source=fr.choice(["{SRC}", "{SRC}", "unbindable", None]), unit_source=bound, pending=fr.random() < 0.5)
+        if fr.random() < 0.15:
+            story.row("GATE_REJECTED", Unit=unit, Stage="code-generation")
+            if fr.random() < 0.5:
+                fr_passes(story, unit=unit, source="{SRC}", unit_source=bound, pending=False)
+    for _ in range(fr.choice([0, 1, 1, 2])):
+        roll = fr.random()
+        if roll < 0.25:
+            story.after["source"]["src/a.ts"] = "changed\n"
+        elif roll < 0.35:
+            story.after["source"]["src/lib/new.ts"] = "new\n"
+        elif roll < 0.45:
+            story.after["source"]["web/y.ts"] = "y\n"
+        elif roll < 0.55:
+            story.after["source"]["README.md"] = "# Changed\n"
+        elif roll < 0.62:
+            story.after["source"]["src/lib/c.ts"] = None
+        elif manifests:
+            unit = fr.choice(sorted(manifests))
+            rel = f"{RV_RECORD}/construction/{unit}/code-generation/source-manifest.json"
+            story.after["files"][rel] = fr.choice([fu_manifest(unit, manifests[unit][1] + [{"path": "src/b.ts"}]), None, "{"])
+    if fr.random() < 0.08:
+        story.after["files"][f"{RV_RECORD}/.aidlc-engine/source-review"] = None
+    story.add(fr_state(fr.choice(FR_POLICIES), units="x] units-generation — EXECUTE", more=fr.choice(FR_WALKS)), patch={**fr_patch(), "workspace_requires": True},
+              keep=fr.random() < 0.5)
+# A path one unit's review saw as it was before, that a newer review of another unit saw as it is now: the change is
+# that newer review's, and it shields the older one where its claims reach.
+for policy in ("", "- **Guard Policy**: strict\n", "- **Guard Policy**: relaxed\n"):
+    for web_writes in ([{"path": "src/"}], [{"path": "src/a.ts"}, {"path": "web/x.ts"}], [{"path": "web/"}]):
+        for older, later in (({"src/a.ts": "old a\n"}, {}), ({"src/a.ts": "old a\n"}, {"src/b.ts": "changed\n"}), ({"src/lib/d.ts": "d\n"}, {}),
+                             ({"src/a.ts": "old a\n", "web/x.ts": "old x\n"}, {}),
+                             # (A file the walk leaves out by name since, which a review still listed.)
+                             ({"src/lib/c.ts~": "c\n", "src/lib/__pycache__/a.pyc": "p\n"}, {}), ({"src/lib/c.ts~": "c\n"}, {"src/lib/c.ts~": "c\n"}),
+                             # (A path claimed by name that appeared after the review.)
+                             ({"src/a.ts": "old a\n"}, {"src/new.ts": "n\n"})):
+            story = FrStory("code-generation", per_unit=True, two=False)
+            story.source = dict(FU_SOURCE)
+            story.unit_source = ["web"]
+            story.row("WORKFLOW_STARTED", shard=0, Scope="feature")
+            story.row("STAGE_STARTED", shard=0, Stage=story.slug)
+            api_writes = FU_WRITES["api"][0]
+            for unit, writes in (("api", api_writes), ("web", web_writes)):
+                story.files[f"{RV_RECORD}/construction/{unit}/code-generation/source-manifest.json"] = fu_manifest(unit, writes)
+            bound = fu_snapshot(story, "api", fu_manifest("api", api_writes), api_writes, older)
+            story.review(1, "READY", unit="api", source="{SRC}", unit_source=bound, era="record")
+            story.review(1, "READY", unit="web", source="{SRC}", unit_source="{USRC:web}", era="record")
+            story.after["source"].update(later)
+            story.add(fr_state(policy, units="x] units-generation — EXECUTE"), patch={"workspace_requires": True})
+# A unit's re-check spent on a review whose source then moved, and the person's approval at the unit's checkpoint
+# after it, which opens a fresh one.
+for policy in ("", "- **Guard Policy**: relaxed\n"):
+    for approval in (None, "Approve", "Request changes"):
+        for recovery in (True, False):
+            story = FrStory("code-generation", per_unit=True, two=False)
+            story.source = dict(FU_SOURCE)
+            story.row("WORKFLOW_STARTED", shard=0, Scope="feature")
+            story.row("STAGE_STARTED", shard=0, Stage=story.slug)
+            api_writes = FU_WRITES["api"][0]
+            story.files[f"{RV_RECORD}/construction/api/code-generation/source-manifest.json"] = fu_manifest("api", api_writes)
+            bound = fu_snapshot(story, "api", fu_manifest("api", api_writes), api_writes, {"src/a.ts": "old a\n"})
+            story.review(1, "READY", unit="api", source="{SRC}", unit_source=bound, era="record", recovery=recovery)
+            if approval:
+                story.row("GATE_APPROVED", Unit="api", User_Input=approval, Checkpoint="construction-unit", Stage=story.slug)
+            story.add(fr_state(policy, units="x] units-generation — EXECUTE"), patch={"workspace_requires": True})
+fr = fr_kept
 
 # What says a piece of work was ever bound to its source: a row of its ledger, or a file beside it. A stage that writes
 # code then owes a baseline, and with none to read the answer is that it cannot be: each sign by itself, and its
@@ -9951,15 +10078,12 @@ def ga_drawn(case, unit):
 
 
 for case in FR_ASKED:
-    # (A unit's request in a stage that writes code binds the unit's own source, which Focus does not read yet:
-    # there the attempt asked is the stage's.)
-    writes = case["patch"].get("workspace_requires") is True
-    if case["units"] and not writes:
+    if case["units"]:
         ga_drawn(case, ga.choice(case["units"]))
         if ga.random() < 0.35:
             ga_drawn(case, ga.choice([None, "ghost"]))
     else:
-        ga_drawn(case, ga.choice([None, None, None, None, "api"]) if not case["units"] else None)
+        ga_drawn(case, ga.choice([None, None, None, None, "api"]))
 
 
 
