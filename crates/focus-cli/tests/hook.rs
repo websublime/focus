@@ -1586,30 +1586,45 @@ fn freeze(root: &Path, tool: &str, rel: &str) -> String {
     ))
 }
 
-/// The document of a unit, at a stage that runs for each unit and is in
-/// progress, with review rows of its own in the ledger: what the freeze
-/// still refuses by name. Answers the document's path.
+/// The document of a unit of a team, at a stage that runs for each unit and
+/// is in progress, with the unit's review request in the ledger: what the
+/// freeze refuses by name (a deliberate deviation, see
+/// `a_teams_unit_review_refuses_the_freeze_by_name`). Answers the
+/// document's path.
 fn unit_document(root: &Path) -> String {
     write(
         root,
         &format!("{RECORD}/focus-state.md"),
-        &STATE.replace(
-            "\n## Current Status",
-            "\n### CONSTRUCTION PHASE\n- [-] functional-design \u{2014} EXECUTE\n\n## Current Status",
-        ),
+        &STATE
+            .replace(
+                "- [-] intent-capture \u{2014} EXECUTE\n",
+                "- [x] intent-capture \u{2014} EXECUTE\n\n### CONSTRUCTION PHASE\n- [-] functional-design \u{2014} EXECUTE\n",
+            )
+            .replace(
+                "- **Scope**: feature\n",
+                "- **Scope**: feature\n- **Unit Ownership**: team\n- **Guard Policy**: strict (set by you)\n",
+            )
+            .replace(
+                "- **Current Stage**: intent-capture",
+                "- **Current Stage**: functional-design",
+            ),
+    );
+    write(
+        root,
+        &format!("{RECORD}/inception/units-generation/unit-of-work-dependency.md"),
+        "# Dependencies\n\n```yaml\nunits:\n  - name: api\n    depends_on: []\n```\n",
     );
     write(root, SHARD, &unit_rows());
-    format!("{RECORD}/construction/api/functional-design/functional-spec.md")
+    let doc = format!("{RECORD}/construction/api/functional-design/functional-spec.md");
+    write(root, &doc, "# Spec\n");
+    doc
 }
 
 fn unit_rows() -> String {
-    format!(
-        "# Focus Audit Log\n{}",
-        REVIEW_ROWS.replace("**Stage**: intent-capture", "**Stage**: functional-design")
-    )
+    "# Focus Audit Log\n\n## Review Requested\n**Timestamp**: 2026-01-05T10:02:00Z\n**Event**: REVIEW_REQUESTED\n**Stage**: functional-design\n**Reviewer**: focus-architecture-reviewer-agent\n**Unit**: api\n**Iteration**: 1\n\n---\n".to_owned()
 }
 
-const UNITS_NOT_READ: &str = "which runs for each unit and whose ledger holds review rows: which unit's review still covers it is read off the units' rows and claims, and Focus does not read those yet.";
+const UNITS_NOT_READ: &str = "units are owned by a team";
 
 #[test]
 fn the_review_freeze_passes_every_write_that_reaches_no_receipt() {
@@ -1684,13 +1699,12 @@ fn the_review_freeze_passes_every_write_that_reaches_no_receipt() {
     }
 }
 
-/// Deliberate deviation. At a stage that runs for each unit upstream
-/// freezes unit by unit, off each unit's receipt and claim; Focus refuses a
-/// write to one of its documents by name while its ledger holds review rows
-/// (units arrive with a later slice). A stage reviewed as one is weighed,
-/// and compared in the differential.
+/// Deliberate deviation (the unit of a team, as
+/// `a_teams_unit_review_refuses_the_freeze_by_name`): the refusal by name
+/// is reached by every way a write reaches the document, and the switch
+/// ends the check before it.
 #[test]
-fn a_document_of_a_stage_that_runs_for_each_unit_is_refused_by_name() {
+fn a_teams_unit_document_is_refused_by_name_however_it_is_written() {
     let root = project("freeze-rows");
     let doc = unit_document(&root);
     let said = refusal(&hook(
@@ -1699,13 +1713,7 @@ fn a_document_of_a_stage_that_runs_for_each_unit_is_refused_by_name() {
         &freeze(&root, "Write", &doc),
         &[],
     ));
-    assert!(said.starts_with("\""), "{said}");
-    assert!(
-        said.contains(&format!(
-            "functional-spec.md\" is an output document of \"functional-design\", {UNITS_NOT_READ}"
-        )),
-        "{said}"
-    );
+    assert!(said.contains(UNITS_NOT_READ), "{said}");
     // A shell redirection into the document reaches it the same way.
     let shell = payload(&format!(
         "\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{{\"command\":\"echo x > {}/{doc}\"}}",
@@ -3721,4 +3729,44 @@ fn a_refusal_is_a_deny_decision_only_before_a_tool_call() {
             text(&output.stderr)
         );
     }
+}
+
+/// Deliberate deviation. A unit's document held by the unit's review where
+/// a team owns the units: upstream refuses the write with the way on of the
+/// unit's team gate; Focus runs no team's units, and the freeze refuses the
+/// write by name (exit 1) and records nothing.
+#[test]
+fn a_teams_unit_review_refuses_the_freeze_by_name() {
+    let root = project("freeze-team");
+    write(
+        &root,
+        &format!("{RECORD}/focus-state.md"),
+        &STATE
+            .replace(
+                "- [-] intent-capture \u{2014} EXECUTE\n",
+                "- [x] intent-capture \u{2014} EXECUTE\n\n### CONSTRUCTION PHASE\n- [-] functional-design \u{2014} EXECUTE\n",
+            )
+            .replace("- **Scope**: feature\n", "- **Scope**: feature\n- **Unit Ownership**: team\n- **Guard Policy**: strict (set by you)\n")
+            .replace("- **Current Stage**: intent-capture", "- **Current Stage**: functional-design"),
+    );
+    write(
+        &root,
+        &format!("{RECORD}/inception/units-generation/unit-of-work-dependency.md"),
+        "# Dependencies\n\n```yaml\nunits:\n  - name: auth\n    depends_on: []\n```\n",
+    );
+    let doc = format!("{RECORD}/construction/auth/functional-design/entities.md");
+    write(&root, &doc, "# entities\n");
+    let rows = "# Focus Audit Log\n\n## Review Requested\n**Timestamp**: 2026-01-05T10:02:00Z\n**Event**: REVIEW_REQUESTED\n**Stage**: functional-design\n**Reviewer**: focus-architecture-reviewer-agent\n**Unit**: auth\n**Iteration**: 1\n\n---\n";
+    write(&root, SHARD, rows);
+    let path = root.join(&doc).to_str().unwrap().replace('\\', "\\\\");
+    let said = refusal(&hook(
+        &root,
+        &["review-freeze"],
+        &payload(&format!(
+            "\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Write\",\"tool_input\":{{\"file_path\":\"{path}\"}}"
+        )),
+        &[],
+    ));
+    assert!(said.contains("units are owned by a team"), "{said}");
+    assert_eq!(shard(&root), rows);
 }

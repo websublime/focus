@@ -3376,7 +3376,7 @@ O guard do gate desliga-se com `SKIP_REVIEWER_GATE_GUARD` na abertura; na conclu
 
 **O turno da pessoa (`record-human-turn`).** A pessoa escreve enquanto uma revisão pedida neste workflow não tem veredicto (pode tê-la parado): o agente ouve que corre `next` primeiro, antes de repetir a revisão ou gravar o que quer que seja. O rasto nomeia o pedido aberto (um pedido por onde o trabalho já passou não conta, nem o de uma stage corrida sozinha); os recibos confirmam que ainda espera. É uma nota, nunca um bloqueio, dita depois de o turno ficar gravado.
 
-**O que continua recusado pelo nome.** O congelamento de uma stage por unit, que no original se decide unit a unit pelos recibos e claims de cada uma: com linhas de revisão no ledger, a escrita num documento dela é recusada pelo nome até à fatia 5. Declarado três vezes (`hook/review-freeze/per_unit_review_rows`, o teste `a_document_of_a_stage_that_runs_for_each_unit_is_refused_by_name`, esta linha). E o ramo a que nenhum caso chega: um documento congelado para o qual o avaliador não deixasse nenhum passo para já (a tabela da mutação, abaixo).
+**O que continua recusado pelo nome.** O congelamento de uma stage por unit, que no original se decide unit a unit pelos recibos e claims de cada uma: com linhas de revisão no ledger, a escrita num documento dela é recusada pelo nome até à fatia 5. Declarado três vezes (`hook/review-freeze/per_unit_review_rows`, o teste `a_document_of_a_stage_that_runs_for_each_unit_is_refused_by_name`, esta linha). A fatia 5k-ii-d levantou essa recusa: o congelamento decide-se agora unit a unit (secção da fatia, abaixo). E o ramo a que nenhum caso chega: um documento congelado para o qual o avaliador não deixasse nenhum passo para já (a tabela da mutação, abaixo).
 
 **O que a comparação encontrou.** Uma diferença de escrita, não de comportamento: o comando do interruptor da cerca aparece agora como valor próprio no registo de uma recusa, e cada motor escreve-o à sua maneira (`focus engine config set guard.review-freeze off`). As duas ferramentas de comparação ganharam a regra que já tinham para a forma entre plicas. O resto deu igual à primeira.
 
@@ -3824,7 +3824,8 @@ A fatia junta coisas de tamanhos muito diferentes: verbos de `state` que não t�
 | 5k-ii-a. Os recibos de uma unit presos à sua fonte | O veredicto de uma unit que gravou a fonte da unit, pesado contra o manifesto e a listagem que o revisor viu; o pedido pendente de uma unit numa stage que escreve código | As duas recusas pelo nome (recibos e pedido pendente) | Feita (abaixo) |
 | 5k-ii-b. O pedido de revisão de uma unit | `log review --unit` sem `--verdict`: o âmbito vivo, a admissão da unit (DAG, bolt, saídas do seu tipo, unit saltada), a contagem e a recuperação da unit, o re-check de Construction, a fonte da unit ligada ao pedido e ao retry | A recusa pelo nome de `--unit` | Feita (abaixo) |
 | 5k-ii-c. O veredicto de uma unit | `log review --unit --verdict`: lido do slot da unit, com as findings na lista da unit e o registo da unit; numa stage que escreve código, preso à fonte da unit como o pedido (o manifesto, a fonte que reclama, a mudança que a política deixa passar) | A recusa pelo nome do veredicto de uma unit | Feita (abaixo) |
-| 5k-ii-d em diante | Os recibos por unit na admissão, no congelamento e no brief; `construction-checkpoints` (o que um checkpoint de unit prova e quem o aprovou) e, com ele, uma stage de Construction em `advance` e nos gates; `bolt` sem worktree (verificar, perguntar, aprovar e rejeitar um checkpoint) | O limite 1 de M3 | Por fazer, por esta ordem (cada uma lê a anterior); parte-se quando lá chegar |
+| 5k-ii-d. O congelamento unit a unit | O hook `review-freeze` numa stage que corre por unit: o documento de uma unit preso ao veredicto ou à recuperação dessa unit, um caminho que não nomeia uma unit preso a qualquer uma | A recusa pelo nome do congelamento de uma stage por unit com linhas de revisão | Feita (abaixo) |
+| 5k-ii-e em diante | O brief da recuperação de uma unit presa à sua fonte; os recibos por unit na admissão e o brief de uma unit (esperam os checkpoints: todas as stages por unit são de Construction); `construction-checkpoints` (o que um checkpoint de unit prova e quem o aprovou) e, com ele, uma stage de Construction em `advance` e nos gates; `bolt` sem worktree (verificar, perguntar, aprovar e rejeitar um checkpoint) | O limite 1 de M3 | Por fazer, por esta ordem (cada uma lê a anterior); parte-se quando lá chegar |
 
 ### Fatia 5a: `lookup`, `acknowledge-compaction` e `practices-event`
 
@@ -4247,6 +4248,22 @@ O oráculo passou a dizer as claims de cada unit que se mantém, as units atribu
 | Diferencial, `log/review/*/unit*` | 67 verificações: 64 iguais, 3 desvios conhecidos, 0 diferentes; 23 novas do veredicto de uma unit (pronto e não pronto, sozinha, de outra unit, saídas mudadas, saltada depois do pedido, fonte da unit, mudada antes do veredicto com a política estrita e desligada, fora das claims, manifesto mudado, partido e apagado, fonte que muda depois do veredicto, com uma e duas units, checkpoints ligados e desligados) |
 | Diferencial, tudo | 4 904 verificações: 4 663 iguais, 241 desvios declarados, 0 diferentes; gravadas de novo, menos as da fonte de uma unit, que se comparam ao vivo |
 | `cargo test` | O teste do nome vazio, agora também com `--verdict` |
+
+### Fatia 5k-ii-d: o congelamento unit a unit
+
+**O que existe.** Em `focus-hooks::hooks::review_freeze`, `judgeFreeze` inteiro: numa stage que corre por unit, a escrita num documento de uma unit fica presa ao veredicto terminal dessa unit ou à sua recuperação pendente, nunca à de outra; um caminho que não nomeia uma unit (fora de `construction/<unit>/`, ou com mais de um segmento) é da stage e fica preso à recuperação da stage, à de qualquer unit, ou ao veredicto terminal de qualquer unit, porque o motor limpa todos os recibos das units numa escrita que não sabe pôr. A linha `REVIEW_FREEZE_BLOCKED` leva a unit, e o guard, a tentativa, a admissão do resumo e a frase dizem o âmbito `stage "…" unit "…"`. Com units de equipa, os recibos recusam pelo nome a linha de revisão de uma unit, e o congelamento também.
+
+**Desvios deliberados.** O congelamento de uma stage por unit com linhas de revisão deixou de o ser (`per_unit_review_rows` saiu de `DEVIATIONS` e compara igual). Entra um: o documento de uma unit de equipa, que o original recusa com o caminho do gate da equipa e Focus recusa pelo nome (teste em `tests/hook.rs`, entrada em `DEVIATIONS`).
+
+**O que a mutação encontrou.** 13 mutantes sobre o código novo; ficam dois, documentados no módulo: a recuperação da própria stage numa stage por unit (os recibos não a marcam como recuperação; a verificação `per_unit_stage_recovery` mostra-o) e a unit dada à admissão do resumo.
+
+**Verificado.**
+
+| Verificação | Resultado |
+| --- | --- |
+| Diferencial, `hook/review-freeze/per_unit*` | 13 verificações: 12 iguais, 1 desvio, 0 diferentes (o veredicto da unit, pronto e não pronto, num documento dela e no de outra; o pedido sem veredicto; a recuperação pendente; a política relaxada; o caminho que não nomeia uma unit, com veredicto, com recuperação e só com pedido; a recuperação da stage; a unit de equipa) |
+| Diferencial, tudo | 4 914 verificações: 4 673 iguais, 241 desvios declarados, 0 diferentes; gravadas de novo |
+| `cargo test` | O desvio da unit de equipa em `tests/hook.rs`; os dois testes de CLI que usavam a recusa pelo nome da stage por unit (o interruptor, a escrita por shell, o PowerShell do adaptador) passam a usar a da unit de equipa |
 
 ### O que M4 não levantou
 
