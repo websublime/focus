@@ -21,20 +21,20 @@
 //!   needs and it is terminal: `READY`, or `NOT-READY` at the last pass.
 //!   Its artifact fingerprint is compared with the files as they are.
 //!
+//! A unit's verdict that recorded a `Unit Source Fingerprint` is weighed
+//! against the unit's manifest and the listing its reviewer saw
+//! (`readUnitSourceManifest`, `readUnitSourceSnapshot`,
+//! `sourceClaimCovers`), newest review first: a claimed path that moved, or
+//! one that appeared under a claim, makes the verdict stale (or, under a
+//! relaxed policy, is the change the policy accepts), unless a newer review
+//! that still stands claims it. A manifest behind something Focus does not
+//! read is refused by name.
+//!
 //! # What is not read yet
 //!
-//! Two things, each refused by name where the answer would rest on it:
-//!
-//! - A unit's own source binding. A unit's verdict that recorded a `Unit
-//!   Source Fingerprint` is weighed against the unit's manifest and the
-//!   listing its reviewer saw (`readUnitSourceManifest`,
-//!   `readUnitSourceSnapshot`, `sourceClaimCovers`): units arrive with a
-//!   later slice. So `freshUnitClaims`, `unitSourceAttributed` and
-//!   `unitSourceMoved` have no counterpart here: they are only ever filled
-//!   by that reading.
-//! - A row that names a unit while units are owned by a team: whether it
-//!   belongs to the current claim (`eventMatchesClaimAttempt`) is deferred
-//!   with team ownership.
+//! A row that names a unit while units are owned by a team: whether it
+//! belongs to the current claim (`eventMatchesClaimAttempt`) is deferred
+//! with team ownership, refused by name where the answer would rest on it.
 //!
 //! # Tests that change no answer
 //!
@@ -75,14 +75,16 @@ use focus_audit::shards::ShardEvent;
 use focus_evidence::authorization::jump_reaches;
 use focus_evidence::review::{self, RequestBinding};
 use focus_evidence::review_record;
-use focus_evidence::source::listing::{Listing, render_changed_paths};
+use focus_evidence::source::listing::{self, Listing, render_changed_paths};
+use focus_evidence::source::manifest::{Manifest, Unread};
 use focus_evidence::source::raw::current_form;
 use focus_evidence::source::snapshot::{self, BASELINE_FIELD, UNBINDABLE};
 use focus_evidence::source::state::same_workspace_source;
+use focus_evidence::source::unit::{self, ClaimModel};
 use focus_evidence::source::walk::WorkspaceSource;
 use focus_graph::runtime::Stage;
 use focus_js::text::trim;
-use focus_js::{Result, bail, re};
+use focus_js::{EngineError, Result, bail, re};
 use focus_state::fields::get_field;
 use focus_workspace::names::ENGINE_DIR;
 use serde_json::Value;
@@ -93,7 +95,7 @@ use crate::gates::guard_policy_accepts_changes;
 use crate::review_attempt::{self, Window, definitely_before, is_team_unit_ownership};
 use crate::review_pending::{self, pending_request_currency};
 use crate::workflow::Workflow;
-use crate::{admission, review_artifacts, stage, summary_evidence};
+use crate::{admission, review_artifacts, stage, summary_evidence, unit_source};
 
 /// `REVIEW_FINISHED_FIELD`: whether a reviewer gave the row's verdict.
 pub const REVIEW_FINISHED_FIELD: &str = "Review Finished";
@@ -257,6 +259,15 @@ pub struct Receipts {
     /// checked.
     pub unit_source_kept: Names,
     pub unit_recheck_reopened: Names,
+    /// The claims of each unit whose verdict stands bound to its own
+    /// source.
+    pub fresh_unit_claims: Ordered<ClaimModel>,
+    /// The units whose claimed source moved, every moved path being one a
+    /// newer review that stands saw as it is.
+    pub unit_source_attributed: Names,
+    /// The units whose claimed source moved under their verdict, and where
+    /// their review resumes.
+    pub unit_source_moved: Ordered<StaleProgress>,
     pub source_baseline: Baseline,
     pub current_source_listing: Option<Listing>,
     pub stage_stale_progress: Option<StaleProgress>,
@@ -1387,7 +1398,15 @@ pub fn fresh(wf: &Workflow, state: &str, stage: &Stage, options: Options<'_>) ->
     }
 
     let mut unit_source_kept = Names::default();
-    if source_freshness_applies && current_listing.is_some() {
+    let mut fresh_unit_claims: Ordered<ClaimModel> = Ordered::default();
+    let mut unit_source_attributed = Names::default();
+    let mut unit_source_moved: Ordered<StaleProgress> = Ordered::default();
+    if source_freshness_applies && let Some(current) = current_listing {
+        // The claims of each newer review that still stands, and what each
+        // recorded, newest first: a path it claims that holds exactly those
+        // bytes now is its own reviewed build.
+        let mut newer_fresh_claims: Vec<ClaimModel> = Vec::new();
+        let mut newer_reviewed_sources: Vec<(ClaimModel, Listing)> = Vec::new();
         let mut newest_first: Vec<(&str, &UnitReceipt)> = scan
             .unit_receipts
             .iter()
@@ -1424,27 +1443,182 @@ pub fn fresh(wf: &Workflow, state: &str, stage: &Stage, options: Options<'_>) ->
             if receipt.fingerprint.is_none() && !receipt.bypass {
                 continue;
             }
+            let mut stale = false;
+            let mut claim_model: Option<ClaimModel> = None;
             // A review recorded under the source bypass, or against a
             // boundary that could not be bound: a strict policy holds it
             // stale, a relaxed one keeps it.
             let unchecked = receipt.bypass || receipt.fingerprint.as_deref() == Some(UNBINDABLE);
-            if !unchecked {
-                bail!(
-                    "The review of unit \"{unit}\" in \"{slug}\" is bound to the unit's own source, and Focus does not read that yet (units arrive with a later slice)."
-                );
-            }
-            if policy.relaxed() {
-                accept_unchecked_source(
-                    &mut accepted_changes,
-                    Some(unit),
-                    receipt.fingerprint.as_deref().unwrap_or("(not recorded)"),
-                    None,
-                );
-                if receipt.fingerprint.as_deref() == Some(UNBINDABLE) {
-                    unit_source_kept.set(unit, ());
+            if unchecked {
+                if policy.relaxed() {
+                    accept_unchecked_source(
+                        &mut accepted_changes,
+                        Some(unit),
+                        receipt.fingerprint.as_deref().unwrap_or("(not recorded)"),
+                        None,
+                    );
+                    if receipt.fingerprint.as_deref() == Some(UNBINDABLE) {
+                        unit_source_kept.set(unit, ());
+                    }
+                } else {
+                    stale = true;
                 }
-            } else {
+            }
+            if !unchecked && let Some(recorded) = receipt.fingerprint.as_deref() {
+                let reviewed =
+                    snapshot::read_unit_snapshot(&wf.layout, &wf.selection, slug, unit, recorded)?;
+                let manifest = match unit_source::read_manifest(wf, slug, unit) {
+                    Ok(manifest) => Some(manifest),
+                    Err(Unread::Refused(_)) => None,
+                    Err(Unread::NotPorted(what)) => bail!(
+                        "The source manifest of unit \"{unit}\" in \"{slug}\" is behind {what}, and Focus does not read that yet: whether its review still stands cannot be told."
+                    ),
+                    Err(Unread::Failed(error)) => return Err(error),
+                };
+                let model_of = |manifest: &Manifest| ClaimModel {
+                    claims: manifest.model.claims.clone(),
+                    prefixes: manifest.model.prefixes.clone(),
+                };
+                match (&reviewed, &manifest) {
+                    (Some(reviewed), Some(manifest))
+                        if current_form(&reviewed.manifest_sha256) == manifest.raw_bytes_sha256 =>
+                    {
+                        let model = model_of(manifest);
+                        let reviewed_listing =
+                            listing::recorded_under_current_boundary(&reviewed.listing, current);
+                        // Every claimed path whose bytes moved since the
+                        // review, and every claimed path that appeared after
+                        // it: a claim binds what is added under it later. A
+                        // newer review that still stands may shield a path.
+                        let reviewed_by_newer = |key: &str| {
+                            newer_reviewed_sources.iter().any(
+                                |(claims, listed): &(ClaimModel, Listing)| {
+                                    unit::claim_covers(key, claims)
+                                        && listing::entries_equal(current.get(key), listed.get(key))
+                                },
+                            )
+                        };
+                        let shielded = |key: &str| {
+                            newer_fresh_claims
+                                .iter()
+                                .any(|claims: &ClaimModel| unit::claim_covers(key, claims))
+                        };
+                        let mut moved_keys: Vec<String> = Vec::new();
+                        let mut moved_at_all = false;
+                        let mut all_reviewed_by_newer = true;
+                        for (key, entry) in reviewed_listing.iter() {
+                            if !listing::entries_equal(current.get(key), Some(entry)) {
+                                moved_at_all = true;
+                                all_reviewed_by_newer &= reviewed_by_newer(key);
+                                if !shielded(key) {
+                                    moved_keys.push(key.to_owned());
+                                }
+                            }
+                        }
+                        for (key, _) in current.iter() {
+                            let newly = !reviewed_listing.has(key)
+                                && (manifest.model.claims.contains(key)
+                                    || manifest
+                                        .model
+                                        .prefixes
+                                        .iter()
+                                        .any(|prefix| key.starts_with(prefix.as_str())));
+                            if !newly {
+                                continue;
+                            }
+                            moved_at_all = true;
+                            all_reviewed_by_newer &= reviewed_by_newer(key);
+                            if !shielded(key) {
+                                moved_keys.push(key.to_owned());
+                            }
+                        }
+                        if moved_at_all && all_reviewed_by_newer {
+                            unit_source_attributed.set(unit, ());
+                        }
+                        if moved_at_all && !all_reviewed_by_newer {
+                            unit_source_moved.set(unit, progress);
+                        }
+                        newer_reviewed_sources.push((model.clone(), reviewed_listing));
+                        if !moved_keys.is_empty() {
+                            if policy.relaxed() {
+                                // The reviewed source moved: the verdict
+                                // stands, and the change goes to the gate as
+                                // the paths that moved.
+                                let paths = listing::render_path_keys(
+                                    moved_keys.iter().map(String::as_str),
+                                );
+                                let now =
+                                    unit::fingerprint(current, &model, &manifest.raw_bytes_sha256)
+                                        .map_err(EngineError::new)?;
+                                let notice = relaxed_notice(
+                                    &render_changed_paths(&paths),
+                                    Some(unit),
+                                    stage_name,
+                                );
+                                accepted_changes.push(AcceptedChange {
+                                    stage: slug.to_owned(),
+                                    unit: Some((*unit).to_owned()),
+                                    changed: Some(paths),
+                                    recorded: recorded.to_owned(),
+                                    current: now,
+                                    notice,
+                                });
+                            } else {
+                                stale = true;
+                            }
+                        }
+                        claim_model = Some(model);
+                    }
+                    _ if !policy.relaxed() => stale = true,
+                    (Some(reviewed), Some(manifest)) => {
+                        // The unit's manifest changed after its review (a
+                        // path claimed since): the verdict stands, the new
+                        // claims count, said once.
+                        let model = model_of(manifest);
+                        unit_source_kept.set(unit, ());
+                        let paths = listing::changed_paths(
+                            &listing::recorded_under_current_boundary(&reviewed.listing, current),
+                            &unit::restrict(current, &model),
+                        );
+                        let now = unit::fingerprint(current, &model, &manifest.raw_bytes_sha256)
+                            .map_err(EngineError::new)?;
+                        accepted_changes.push(AcceptedChange {
+                            stage: slug.to_owned(),
+                            unit: Some((*unit).to_owned()),
+                            changed: (!paths.is_empty()).then_some(paths),
+                            recorded: recorded.to_owned(),
+                            current: now,
+                            notice: format!(
+                                "The {} Unit's list of files changed after it was reviewed; carrying on.",
+                                unit_plain_name(unit)
+                            ),
+                        });
+                        claim_model = Some(model);
+                    }
+                    _ => {
+                        // The listing the reviewer saw is not on this
+                        // machine, or the manifest cannot be read: the
+                        // verdict stands, said once.
+                        accept_unchecked_source(
+                            &mut accepted_changes,
+                            Some(unit),
+                            recorded,
+                            manifest
+                                .as_ref()
+                                .map(|manifest| manifest.raw_bytes_sha256.as_str()),
+                        );
+                        unit_source_kept.set(unit, ());
+                        claim_model = manifest.as_ref().map(model_of);
+                    }
+                }
+            }
+            if stale {
                 fallen.push(((*unit).to_owned(), progress));
+                continue;
+            }
+            if let Some(model) = claim_model {
+                fresh_unit_claims.set(unit, model.clone());
+                newer_fresh_claims.push(model);
             }
         }
         for (unit, progress) in fallen {
@@ -1484,7 +1658,17 @@ pub fn fresh(wf: &Workflow, state: &str, stage: &Stage, options: Options<'_>) ->
     // A unit's re-check is spent only until the person next approves the
     // unit at its checkpoint: that approval opens a fresh one.
     let mut unit_recheck_reopened = Names::default();
-    let stale_units: Vec<String> = scan.unit_stale_progress.keys().map(str::to_owned).collect();
+    // The units whose claimed source moved under their verdict, then the
+    // stale ones, each once.
+    let mut stale_units: Vec<String> = Vec::new();
+    for unit in unit_source_moved
+        .keys()
+        .chain(scan.unit_stale_progress.keys())
+    {
+        if !stale_units.iter().any(|seen| seen == unit) {
+            stale_units.push(unit.to_owned());
+        }
+    }
     for unit in stale_units {
         let recheck = events.iter().skip(start).rev().find(|row| {
             let field = |name: &str| block_field(&row.block, name);
@@ -1520,6 +1704,15 @@ pub fn fresh(wf: &Workflow, state: &str, stage: &Stage, options: Options<'_>) ->
             continue;
         }
         unit_recheck_reopened.set(&unit, ());
+        if let Some(progress) = unit_source_moved.get(&unit).copied() {
+            unit_source_moved.set(
+                &unit,
+                StaleProgress {
+                    recovery_spent: false,
+                    ..progress
+                },
+            );
+        }
         if let Some(progress) = scan.unit_stale_progress.get(&unit).copied() {
             scan.unit_stale_progress.set(
                 &unit,
@@ -1659,6 +1852,9 @@ pub fn fresh(wf: &Workflow, state: &str, stage: &Stage, options: Options<'_>) ->
         unit_stale: scan.unit_stale,
         unit_source_kept,
         unit_recheck_reopened,
+        fresh_unit_claims,
+        unit_source_attributed,
+        unit_source_moved,
         source_baseline,
         current_source_listing: current_listing
             .filter(|_| source_freshness_applies)

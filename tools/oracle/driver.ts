@@ -1622,6 +1622,14 @@ async function answer(c: Record<string, any>): Promise<unknown> {
         // The listing behind the source's fingerprint, kept as a review request keeps it.
         const taken = lib.workspaceSourceState(root);
         if (c.keep === true && taken !== null) lib.writeWorkspaceSourceSnapshot(root, c.slug, taken);
+        // A unit's own source as its review binds it, `{USRC:<unit>}`: the listing its manifest claims, kept as a
+        // request keeps it (or `unbindable`, or no fingerprint when the manifest is not one).
+        for (const unit of c.units as string[]) {
+          if (!(c.unit_source ?? []).includes(unit)) continue;
+          const manifest = libPrivate.readUnitSourceManifest(root, c.slug, unit);
+          filled.push([`{USRC:${unit}}`, !manifest.ok ? none : taken === null ? "unbindable"
+            : lib.writeUnitSourceSnapshot(root, c.slug, unit, taken.listing, manifest, manifest.rawBytesSha256)]);
+        }
         const fill = (text: string) => filled.reduce((out, [name, value]) => out.split(name).join(value), text);
         for (const [rel, text] of Object.entries(c.records as Record<string, string>)) {
           mkdirSync(dirname(join(record, rel)), { recursive: true });
@@ -1716,7 +1724,11 @@ async function answer(c: Record<string, any>): Promise<unknown> {
             [change.checkpoint, change.stage, change.unit, change.changed, named(change.recorded), named(change.current), change.notice]),
           read: got.changeControlRead,
           // What only the reading of a unit's own source fills.
-          unit_source: [got.freshUnitClaims.size, got.unitSourceAttributed.size, got.unitSourceMoved.size],
+          unit_source: {
+            claims: [...got.freshUnitClaims].map(([unit, model]: [string, any]) => [unit, [...model.claims].sort(), model.prefixes]),
+            attributed: [...got.unitSourceAttributed],
+            moved: [...got.unitSourceMoved].map(([unit, at]: [string, any]) => [unit, progress(at)]),
+          },
         };
       } catch (err) {
         return { error: (err as Error).message.split(root).join("{P}") };
@@ -1775,8 +1787,8 @@ async function answer(c: Record<string, any>): Promise<unknown> {
                 unitSourceFingerprint: null,
                 recoveryCause: null,
               })))));
-          // (A unit of a per-unit stage that writes the workspace also binds the unit's source, which is asked of a
-          // stage run by itself: the other is a later slice's.)
+          // (A unit of a per-unit stage that writes the workspace also binds the unit's source: these are asked of a
+          // stage run by itself, and the unit's own binding below.)
           const options = { ...asked, single: binds };
           const unit = c.unit ?? undefined;
           let currency = "";
@@ -1804,7 +1816,39 @@ async function answer(c: Record<string, any>): Promise<unknown> {
             pendingIterations: new Set([2, 1]),
             pendingRequests: new Map([[2, { binding: bindings[0], retried: false, ownReviewFile: false }], [1, { binding: null, retried: false, ownReviewFile: false }]]),
           }, options);
-          return { currency, status, none, unbound: `${unbound.iteration}:${bits(unbound.requestCurrent, unbound.retryable, unbound.verdictRecordable, unbound.replaceable)}` };
+          // A unit's request of a per-unit stage that writes the workspace binds the unit's own source too: asked of
+          // none, of the source its manifest claims now, of one that could not be bound and of another; and once
+          // more of another as a stage run by itself, which binds none.
+          let unitBound: string | undefined;
+          if (binds) {
+            const manifest = libPrivate.readUnitSourceManifest(root, c.slug, unit);
+            const nowUnit = manifest.ok !== true ? null : source === null ? "unbindable"
+              : lib.unitSourceFingerprint(source.listing, manifest, manifest.rawBytesSha256);
+            const alone = { ...asked, single: false };
+            unitBound = nowUnit === null ? "-" : nowUnit === now ? "=" : "";
+            for (const unitSourceFingerprint of [null, nowUnit ?? elsewhere, "unbindable", elsewhere]) {
+              const binding = { ...bindings[0], sourceFingerprint: writes ? now : null, unitSourceFingerprint };
+              for (const given of [{ ...alone, sourceState: source }, { ...alone, sourceState: null }, alone, ...(unitSourceFingerprint === elsewhere ? [{ ...alone, sourceState: source, single: true }] : [])]) {
+                try {
+                  const got = lib.pendingRequestCurrency(root, stage, unit, binding, given);
+                  unitBound += bits(got.requestCurrent, got.readable, got.modernVerdictBinding);
+                } catch {
+                  unitBound += "!";
+                }
+              }
+              try {
+                const got = lib.pendingReviewRequestStatus(root, stage, unit, {
+                  pendingIterations: new Set([1]),
+                  pendingRequests: new Map([[1, { binding, retried: false, ownReviewFile: false }]]),
+                }, { ...alone, sourceState: source });
+                unitBound += "/" + bits(got.requestCurrent, got.retryable, got.verdictRecordable, got.replaceable) + ";";
+              } catch {
+                unitBound += "/!;";
+              }
+            }
+          }
+          return { currency, status, none, unbound: `${unbound.iteration}:${bits(unbound.requestCurrent, unbound.retryable, unbound.verdictRecordable, unbound.replaceable)}`,
+            ...(unitBound === undefined ? {} : { unit: unitBound }) };
         })();
         if (snapshot === null) return { fingerprint, snapshot: null, pending };
         const other = `sha256:${"0".repeat(64)}`;

@@ -75,12 +75,12 @@ fn opened(slug: &str) -> Vec<String> {
     ]
 }
 
-/// Not ported yet: a unit's verdict that recorded the unit's own source is
-/// weighed by upstream against the unit's manifest and the listing its
-/// reviewer saw. Units arrive with a later slice, and the answer is
-/// refused by name until then.
+/// A unit's verdict that recorded the unit's own source, with neither the
+/// unit's manifest nor the listing its reviewer saw on this machine: a
+/// strict policy holds it stale, a relaxed one keeps it and says so once.
+/// A request of the unit that waits is neither current nor readable.
 #[test]
-fn a_unit_verdict_bound_to_the_units_own_source_is_refused_by_name() {
+fn a_unit_verdict_bound_to_a_source_that_cannot_be_read_back() {
     let bound = format!("sha256:{}", "a".repeat(64));
     let asked = [
         ("Stage", "code-generation"),
@@ -95,58 +95,36 @@ fn a_unit_verdict_bound_to_the_units_own_source_is_refused_by_name() {
     let mut rows = opened("code-generation");
     rows.push(row(3, "REVIEW_REQUESTED", &asked));
     rows.push(row(4, "REVIEW_COMPLETED", &answered));
-    let mut asked_of = case(
-        "code-generation",
-        "construction",
-        "code-generation-plan",
-        "",
-        &rows,
-    );
-    asked_of["patch"]["workspace_requires"] = json!(true);
-    assert_eq!(
-        run_case(&install(), &asked_of)["error"],
-        "The review of unit \"api\" in \"code-generation\" is bound to the unit's own source, and Focus does not read that yet (units arrive with a later slice)."
-    );
-    // The same verdict with the check of the source's freshness switched
-    // off is weighed like any other: nothing of the unit's source is read.
-    asked_of["env"] = json!({ "FOCUS_SKIP_SOURCE_FRESHNESS": "1" });
-    let weighed = run_case(&install(), &asked_of);
-    assert_eq!(
-        weighed["units"]["verdicts"],
-        json!([["api", "READY"]]),
-        "{weighed}"
-    );
-}
-
-/// Not ported yet: a request of a unit, in a stage that writes code, binds
-/// the unit's own source, and whether it still describes it is the same
-/// reading.
-#[test]
-fn a_units_pending_request_in_a_stage_that_writes_code_is_refused_by_name() {
-    let mut rows = opened("code-generation");
-    rows.push(row(
-        3,
-        "REVIEW_REQUESTED",
-        &[
-            ("Stage", "code-generation"),
-            REVIEWER,
-            ("Iteration", "1"),
-            ("Unit", "web"),
-            ("Artifact Fingerprint", "{ART:web}"),
-        ],
-    ));
-    let mut asked_of = case(
-        "code-generation",
-        "construction",
-        "code-generation-plan",
-        "",
-        &rows,
-    );
-    asked_of["patch"]["workspace_requires"] = json!(true);
-    assert_eq!(
-        run_case(&install(), &asked_of)["error"],
-        "A review request of unit \"web\" in \"code-generation\" binds the unit's own source, and Focus does not read that yet (units arrive with a later slice)."
-    );
+    let waiting = [
+        ("Stage", "code-generation"),
+        REVIEWER,
+        ("Iteration", "1"),
+        ("Unit", "web"),
+        ("Artifact Fingerprint", "{ART:web}"),
+        ("Unit Source Fingerprint", bound.as_str()),
+    ];
+    rows.push(row(5, "REVIEW_REQUESTED", &waiting));
+    for (policy, verdicts, stale) in [
+        ("- **Guard Policy**: strict\n", json!([]), json!(["api"])),
+        (
+            "- **Guard Policy**: relaxed\n",
+            json!([["api", "READY"]]),
+            json!([]),
+        ),
+    ] {
+        let mut asked_of = case(
+            "code-generation",
+            "construction",
+            "code-generation-plan",
+            policy,
+            &rows,
+        );
+        asked_of["patch"]["workspace_requires"] = json!(true);
+        let weighed = run_case(&install(), &asked_of);
+        assert_eq!(weighed["units"]["verdicts"], verdicts, "{weighed}");
+        assert_eq!(weighed["units"]["stale"], stale, "{weighed}");
+        assert_eq!(weighed["unit_source"]["claims"], json!([]), "{weighed}");
+    }
 }
 
 /// Not ported yet: while units are owned by a team, whether a row that

@@ -62,6 +62,7 @@ fn every_lifecycle_case_gets_upstreams_answer() {
     let (mut collided, mut behind_a_link, mut told_paths, mut earlier_place) = (0, 0, 0, 0);
     let (mut receipts, mut standing, mut fallen, mut waiting) = (0, 0, 0, 0);
     let (mut moved_source, mut let_pass, mut started_from) = (0, 0, 0);
+    let (mut unit_claimed, mut unit_attributed, mut unit_moved) = (0, 0, 0);
     let (mut refusals, mut for_the_person, mut as_a_command, mut no_way_now) = (0, 0, 0, 0);
     let (mut thrown, mut sentences, mut named_a_command, mut asked_which) = (0, 0, 0, 0);
     let mut resettable = 0;
@@ -279,6 +280,11 @@ fn every_lifecycle_case_gets_upstreams_answer() {
             moved_source += usize::from(out["source"][2] == true);
             let_pass += usize::from(any(&out["accepted"]));
             started_from += usize::from(out["baseline"].is_array());
+            // A unit's verdict bound to its own source: its claims, a moved
+            // path a newer review saw as it is, a moved one no review saw.
+            unit_claimed += usize::from(any(&out["unit_source"]["claims"]));
+            unit_attributed += usize::from(any(&out["unit_source"]["attributed"]));
+            unit_moved += usize::from(any(&out["unit_source"]["moved"]));
         } else if kind == "source_snapshot" {
             // The two snapshots of a stage: written, read back under the
             // row's fingerprint, refused when the bytes are not the ones it
@@ -435,6 +441,10 @@ fn every_lifecycle_case_gets_upstreams_answer() {
     assert!(
         moved_source >= 100 && let_pass >= 300 && started_from >= 240,
         "{moved_source} {let_pass} {started_from}"
+    );
+    assert!(
+        unit_claimed >= 200 && unit_attributed >= 20 && unit_moved >= 80,
+        "{unit_claimed} {unit_attributed} {unit_moved}"
     );
     assert!(
         kept >= if cfg!(windows) { 450 } else { 550 }

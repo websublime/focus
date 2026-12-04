@@ -279,10 +279,11 @@ fn deliberate_deviation_a_construction_folder_that_cannot_be_listed() {
 }
 
 /// A request of a unit, in a per-unit stage that writes the workspace,
-/// binds the unit's own source, which is not read yet: it is refused by
-/// name, not answered without it. A stage run by itself binds none.
+/// binds the unit's own source too: with no manifest to read it by, the
+/// request is neither current nor readable. A stage run by itself binds
+/// none.
 #[test]
-fn a_units_request_that_binds_the_units_source_is_refused_until_units_arrive() {
+fn a_units_request_binds_the_units_own_source() {
     let (root, wf) = project(
         "unit-source",
         &[(
@@ -293,12 +294,13 @@ fn a_units_request_that_binds_the_units_source_is_refused_until_units_arrive() {
     let stage = wf.stage("code-generation").unwrap().clone();
     let taken = snapshot(&wf, &stage, Some("api"), Options::default()).unwrap();
     let asked = request(&taken.fingerprint, None);
-    let refusal = pending_request_currency(&wf, &stage, Some("api"), &asked, Asked::default())
-        .unwrap_err()
-        .to_string();
     assert_eq!(
-        refusal,
-        "A review request of unit \"api\" in \"code-generation\" binds the unit's own source, and Focus does not read that yet (units arrive with a later slice)."
+        pending_request_currency(&wf, &stage, Some("api"), &asked, Asked::default()).unwrap(),
+        Currency {
+            request_current: false,
+            readable: false,
+            modern_verdict_binding: false,
+        }
     );
     let alone = Asked {
         single: true,
