@@ -330,9 +330,8 @@ fn the_two_briefs_are_printed_and_the_gate_s_is_kept() {
 }
 
 /// Deliberate deviation: the brief of one unit of a stage that runs for
-/// each unit depends on whether the approval ahead is the unit's own, and a
-/// unit's recovery review names the source it was bound to. Upstream reads
-/// both off the units' records; Focus refuses each by name.
+/// each unit depends on whether the approval ahead is the unit's own.
+/// Upstream reads it off the units' gates; Focus refuses it by name.
 #[test]
 fn what_a_brief_would_read_of_units_is_refused_by_name() {
     let root = project("brief-units");
@@ -359,43 +358,6 @@ fn what_a_brief_would_read_of_units_is_refused_by_name() {
         ))
         .starts_with("**Stage:** Functional Design\n")
     );
-    let of_unit = |event: &str, title: &str, at: &str, more: &str| {
-        format!(
-            "\n## {title}\n**Timestamp**: 2026-01-05T10:0{at}:00Z\n**Event**: {event}\n**Stage**: intent-capture\n**Unit**: api\n**Reviewer**: focus-product-lead-agent\n**Iteration**: 1\n{more}**Unit Source Fingerprint**: {}\n\n---\n",
-            at.repeat(64)
-        )
-    };
-    write(
-        &root,
-        &format!("{RECORD}/audit/laptop-abc123.md"),
-        &format!(
-            "{SHARD}{}{}",
-            of_unit(
-                "REVIEW_COMPLETED",
-                "Review Completed",
-                "5",
-                "**Verdict**: READY\n"
-            ),
-            of_unit(
-                "REVIEW_REQUESTED",
-                "Review Requested",
-                "9",
-                "**Recovery**: stale-receipt\n**Recovery Cause**: artifact\n"
-            )
-        ),
-    );
-    let ask = |why: &'static str| {
-        brief(
-            &root,
-            &["review", "--stage", "intent-capture", "--why", why],
-        )
-    };
-    assert_eq!(
-        refusal(&ask("stale")),
-        "The recovery review of unit \"api\" of \"intent-capture\" names the source it was bound to, and what changed in it is read off the unit's source snapshots: Focus does not read those yet (units arrive with a later slice)."
-    );
-    // (Only the brief of a stale receipt reads what changed.)
-    shown(&ask("revision"));
     let _ = fs::remove_dir_all(root);
 }
 

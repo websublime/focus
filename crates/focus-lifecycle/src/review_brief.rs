@@ -14,8 +14,12 @@
 //!
 //! A brief for one unit of a stage that runs for each unit depends on
 //! whether the approval ahead is the unit's own (its team's gate, or its
-//! Construction checkpoint), and a recovery review of a unit names the
-//! source it was bound to: both are the units' (a later slice).
+//! Construction checkpoint): that is the units' gates (a later slice).
+//!
+//! A recovery review of a unit names the source it was bound to, as the
+//! review it replaces does: what changed between the two is read off the
+//! unit's source snapshots (`changedUnitSourcePaths`), byte for byte, and
+//! nothing is said when either cannot be read.
 
 use std::path::Path;
 
@@ -28,6 +32,7 @@ use focus_evidence::review_dispositions::path_unit;
 use focus_evidence::review_findings::Finding;
 use focus_evidence::review_list::next_finding_id;
 use focus_evidence::review_shown::{self, Audience};
+use focus_evidence::source::snapshot;
 use focus_graph::runtime::Stage;
 use focus_js::order::cmp_utf16;
 use focus_js::path::{self as jspath, Flavour};
@@ -377,6 +382,70 @@ fn row_file(project: &str, recorded: &str) -> String {
     }
 }
 
+/// `sourcePathDisplay`: a source key as a person reads it, `repo/path` (or
+/// `path` in a project that is one repository); nothing for a key that is
+/// not exactly one NUL with a path after it.
+fn source_path_display(key: &str) -> Option<String> {
+    let (repo, path) = key.split_once('\0')?;
+    if path.contains('\0') || path.is_empty() {
+        return None;
+    }
+    Some(if repo.is_empty() {
+        path.to_owned()
+    } else {
+        format!("{repo}/{path}")
+    })
+}
+
+/// `changedUnitSourcePaths`: between the unit's source the stale review was
+/// bound to and the one its recovery was requested against, the paths whose
+/// entry differs (as the snapshots hold them, byte for byte), and whether
+/// the unit's manifest changed. Nothing when either fingerprint is missing
+/// or either snapshot cannot be read.
+///
+/// # Errors
+///
+/// A verified snapshot lists a path no key can be made of (as
+/// [`snapshot::read_unit_snapshot`]).
+fn changed_unit_source_paths(
+    wf: &Workflow,
+    slug: &str,
+    unit: &str,
+    before: Option<&str>,
+    after: Option<&str>,
+) -> Result<(Vec<String>, bool)> {
+    let (Some(before), Some(after)) = (
+        before.filter(|f| !f.is_empty()),
+        after.filter(|f| !f.is_empty()),
+    ) else {
+        return Ok((Vec::new(), false));
+    };
+    let read = |fingerprint| {
+        snapshot::read_unit_snapshot(&wf.layout, &wf.selection, slug, unit, fingerprint)
+    };
+    let (Some(before), Some(after)) = (read(before)?, read(after)?) else {
+        return Ok((Vec::new(), false));
+    };
+    let mut paths = Paths::default();
+    let keys = before
+        .listing
+        .iter()
+        .map(|(key, _)| key)
+        .chain(after.listing.iter().map(|(key, _)| key));
+    for key in keys {
+        if before.listing.get(key) == after.listing.get(key) {
+            continue;
+        }
+        if let Some(display) = source_path_display(key) {
+            paths.add(&display);
+        }
+    }
+    Ok((
+        paths.sorted(),
+        before.manifest_sha256 != after.manifest_sha256,
+    ))
+}
+
 /// A set as upstream keeps one: each path once, and sorted at the end.
 #[derive(Default)]
 struct Paths(Vec<String>);
@@ -430,17 +499,18 @@ fn invalidation_details(wf: &Workflow, stage: &Stage, contexts: &[Shown]) -> Res
 
     // The writes to the stage's documents after a review (and before the
     // request that replaced it, when one is given), of one unit or of all.
-    let mut collect = |frontier: &[&ShardEvent],
-                       before: Option<&ShardEvent>,
-                       unit: Option<&str>| {
-        let reviews_of = |unit: Option<&str>, reviews: &mut Paths| {
-            for context in contexts {
-                if unit.is_none_or(|unit| unit.is_empty() || context.unit.as_deref() == Some(unit))
-                {
-                    reviews.add(&review_of(&context.artifact));
-                }
+    let reviews_of = |unit: Option<&str>, reviews: &mut Paths| {
+        for context in contexts {
+            if unit.is_none_or(|unit| unit.is_empty() || context.unit.as_deref() == Some(unit)) {
+                reviews.add(&review_of(&context.artifact));
             }
-        };
+        }
+    };
+    let collect = |frontier: &[&ShardEvent],
+                   before: Option<&ShardEvent>,
+                   unit: Option<&str>,
+                   changed_upstream: &mut Paths,
+                   invalidated_reviews: &mut Paths| {
         for event in &events {
             if !in_attempt(event)
                 || !after(frontier, event)
@@ -464,7 +534,7 @@ fn invalidation_details(wf: &Workflow, stage: &Stage, contexts: &[Shown]) -> Res
                     continue;
                 }
                 changed_upstream.add(&named);
-                reviews_of(changed_unit.as_deref().or(unit), &mut invalidated_reviews);
+                reviews_of(changed_unit.as_deref().or(unit), invalidated_reviews);
                 continue;
             }
             if let Some(found) = manifest.find(&named)
@@ -475,7 +545,7 @@ fn invalidation_details(wf: &Workflow, stage: &Stage, contexts: &[Shown]) -> Res
                     continue;
                 }
                 changed_upstream.add(&named);
-                reviews_of(Some(of), &mut invalidated_reviews);
+                reviews_of(Some(of), invalidated_reviews);
             }
         }
     };
@@ -506,15 +576,35 @@ fn invalidation_details(wf: &Workflow, stage: &Stage, contexts: &[Shown]) -> Res
         if stale.is_empty() {
             continue;
         }
-        collect(&stale, Some(event), unit);
+        collect(
+            &stale,
+            Some(event),
+            unit,
+            &mut changed_upstream,
+            &mut invalidated_reviews,
+        );
         if let (Some(unit), [replaced]) = (unit.filter(|unit| !unit.is_empty()), stale.as_slice()) {
-            let bound = |row: &ShardEvent| {
-                block_field(&row.block, "Unit Source Fingerprint").is_some_and(|at| !at.is_empty())
-            };
-            if bound(replaced) && bound(event) {
-                bail!(
-                    "The recovery review of unit \"{unit}\" of \"{slug}\" names the source it was bound to, and what changed in it is read off the unit's source snapshots: Focus does not read those yet (units arrive with a later slice)."
-                );
+            let (paths, manifest_changed) = changed_unit_source_paths(
+                wf,
+                slug,
+                unit,
+                block_field(&replaced.block, "Unit Source Fingerprint"),
+                block_field(&event.block, "Unit Source Fingerprint"),
+            )?;
+            for path in &paths {
+                changed_upstream.add(path);
+            }
+            if !paths.is_empty() {
+                reviews_of(Some(unit), &mut invalidated_reviews);
+            }
+            if manifest_changed && let Some(record) = wf.record_dir() {
+                let manifest = record
+                    .join("construction")
+                    .join(unit)
+                    .join(slug)
+                    .join("source-manifest.json");
+                changed_upstream.add(&row_file(&project, &manifest.to_string_lossy()));
+                reviews_of(Some(unit), &mut invalidated_reviews);
             }
         }
     }
@@ -540,6 +630,8 @@ fn invalidation_details(wf: &Workflow, stage: &Stage, contexts: &[Shown]) -> Res
             &maximal(reviews),
             None,
             Some(*key).filter(|key| !key.is_empty()),
+            &mut changed_upstream,
+            &mut invalidated_reviews,
         );
     }
 
