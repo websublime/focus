@@ -238,7 +238,7 @@ pub(crate) fn verdict(
         require_required_artifacts,
         class,
         ..
-    } = load_context(wf, slug, reviewer, single)?;
+    } = load_context(wf, slug, reviewer, None, single, true)?;
     let pass = num::to_string(iteration);
     #[allow(clippy::float_cmp)]
     let Some(pending) = attempt

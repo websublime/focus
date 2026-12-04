@@ -24,12 +24,22 @@
 //! own ([`Refused`]), as upstream's does (`emitError`); a request that is
 //! refused says none, as upstream's says none.
 //!
+//! A request may name a unit (`--unit`) of a stage that runs for each unit:
+//! the unit must be live in the plan of units, have a bolt and outputs of
+//! its kind, and not be skipped; the request is bound to the unit's own
+//! source too (`Unit Source Fingerprint`, kept beside the record), which a
+//! retry must still match, and a recheck of Construction counts only the
+//! changes accepted for other units.
+//!
 //! # What is not here yet
 //!
 //! Refused by name, each until the slice that brings it:
 //!
-//! - `--unit`: the unit's claim, the plan of units, its source and its
-//!   manifest (slice 5).
+//! - `--unit` with `--verdict`: the unit's source checked again and the
+//!   record of the unit's review (slice 5k-ii-c).
+//! - `--unit` where Construction is built as a swarm: whether the swarm
+//!   owns the unit is the swarm's question, and Focus runs no swarm.
+//! - `--unit ""`: upstream records no unit and still reads one.
 //!
 //! A guard that refuses ends its sentence with the recovery question, and
 //! the refusal is counted in the series of its stage (`refuseReviewGuard`,
@@ -43,12 +53,12 @@
 //!
 //! # Tests that change no answer
 //!
-//! Mutating each condition here against the differential leaves five that
-//! no check tells apart:
+//! Mutating each condition here against the differential leaves these,
+//! which no check tells apart:
 //!
-//! - **The newest review of the source is the stage's.** With no unit asked
-//!   for, the receipts name no unit as the one whose source is newest: the
-//!   question is slice 5's.
+//! - **The newest review of the source is the request's own scope.** Which
+//!   scope reviewed the source last differs only once a unit's verdict is
+//!   recorded with the source, which is slice 5k-ii-c's.
 //! - **The next pass is counted over every request, the budget over the
 //!   ones since a unit started a step again.** The two counts differ only
 //!   for a unit.
@@ -59,12 +69,32 @@
 //! - **A retry accepts a review appended to the artifact after the
 //!   request.** That is a request of the retired appendix protocol, which
 //!   no check writes; the reader it asks is compared by the corpus.
+//!
+//! And of a unit's request, against the checks of `log/review/request/unit*`
+//! and the tests of the deviations:
+//!
+//! - **The unit's source moved outside a review, its recheck reopened, and
+//!   the scope of a recheck.** Each needs a verdict of the unit recorded
+//!   with its source, which Focus does not record yet (slice 5k-ii-c); the
+//!   receipts they read are compared by the corpus.
+//! - **A request bound to the workspace and not to the unit's source is
+//!   modernized on its retry, and the retry repeats the unit's source.** No
+//!   command writes the first, and the second is the value the retry has
+//!   just checked against.
+//! - **A stage's review gone stale makes the unit's stale too, the unit's
+//!   way on in a guard's sentence, and a record that is outside the
+//!   project.** No check tells the stage's staleness from the unit's at a
+//!   pass the unit may take, the way on read for the stage reads the same
+//!   as the unit's in every check that reaches it, and the record is always under the project.
+//! - **The swarm refused at any phase, or any mode.** A stage that runs for
+//!   each unit is of Construction and run by a subagent.
 
 use std::path::Path;
 
 use focus_audit::read::block_field;
 use focus_audit::shards::ShardEvent;
 use focus_evidence::review::{self as review_paths, RequestBinding};
+use focus_evidence::source::manifest::{Refusal, Unread};
 use focus_evidence::source::snapshot::{self, UNBINDABLE};
 use focus_evidence::source::state::same_workspace_source;
 use focus_guards::guard_operation::RenderShell;
@@ -84,7 +114,7 @@ use focus_lifecycle::review_request::{
 };
 use focus_lifecycle::summary_evidence::{self, Asked as SummaryAsked, Evidence};
 use focus_lifecycle::workflow::Workflow;
-use focus_lifecycle::{admission, gate, presence, stage};
+use focus_lifecycle::{admission, gate, presence, stage, unit_source};
 use focus_workspace::{env, links, observer};
 use serde_json::{Value, json};
 
@@ -128,8 +158,7 @@ pub(crate) struct GuardSaid<'a> {
 ///
 /// - **The receipts and the state of the request that waits, handed over.**
 ///   The guard would read both the same: the command hands them because it
-///   has them. (The request's state differs only for a unit's request,
-///   which is refused by name.)
+///   has them.
 /// - **The resources a guard of the attempt names.** They enter only the
 ///   signature of the series, which no two trees share: the differential
 ///   sees of a signature whether two refusals have the same one, and the
@@ -155,6 +184,7 @@ pub(crate) fn guard_text(
         state,
         node,
         focus_lifecycle::guard_attempt::Options {
+            unit: asked.unit,
             single: asked.single,
             ..options
         },
@@ -164,7 +194,7 @@ pub(crate) fn guard_text(
             wf,
             node,
             (!asked.single).then_some(state),
-            None,
+            asked.unit,
         ),
         isolated: asked.single,
     };
@@ -174,7 +204,7 @@ pub(crate) fn guard_text(
             code: said.code,
             blocked_action: said.blocked_action,
             stage: asked.stage,
-            unit: None,
+            unit: asked.unit,
             project_dir: Some(&asked.project_dir),
             state,
             invariant: said.invariant,
@@ -213,6 +243,8 @@ pub(crate) fn platform_shell() -> RenderShell {
 pub(crate) struct Asked<'a> {
     pub(crate) stage: &'a str,
     pub(crate) reviewer: &'a str,
+    /// `--unit`: the unit of a per-unit stage the review is of.
+    pub(crate) unit: Option<&'a str>,
     pub(crate) single: bool,
     pub(crate) retry_pending: bool,
     pub(crate) iteration: f64,
@@ -228,7 +260,7 @@ impl Asked<'_> {
             project_dir: &self.project_dir,
             stage: self.stage,
             reviewer: self.reviewer,
-            unit: None,
+            unit: self.unit,
             single: self.single,
             iteration,
             retry_pending: false,
@@ -293,9 +325,9 @@ fn summary_evidence_message(stage: &str, message: &str) -> String {
 
 /// `reviewRecoveryGuidance`: the way on a spent recovery ends with; a stage
 /// no operation may name gets the plain restart.
-fn guidance(wf: &Workflow, state: &str, stage: &str) -> String {
+fn guidance(wf: &Workflow, state: &str, stage: &str, unit: Option<&str>) -> String {
     let unattended = unattended_says(env::var("UNATTENDED").as_deref());
-    recovery_guidance(wf, state, stage, None, unattended, None).unwrap_or_else(|_| {
+    recovery_guidance(wf, state, stage, unit, unattended, None).unwrap_or_else(|_| {
         format!(
             "Restart this stage cleanly with /focus --stage {stage}, then confirm its summary and review the finished output again."
         )
@@ -305,7 +337,7 @@ fn guidance(wf: &Workflow, state: &str, stage: &str) -> String {
 /// `personAskedForReview`: the person spoke since the last decision, after
 /// the last request for this review. The pass cap and the one recovery
 /// bound only the reviews the agent starts on its own.
-fn person_asked(wf: &Workflow, stage: &str, reviewer: &str) -> bool {
+fn person_asked(wf: &Workflow, stage: &str, reviewer: &str, unit: Option<&str>) -> bool {
     if !presence::person_spoke_since_gate(wf, false, true, false) {
         return false;
     }
@@ -318,7 +350,7 @@ fn person_asked(wf: &Workflow, stage: &str, reviewer: &str) -> bool {
         } else if row.event == "REVIEW_REQUESTED"
             && block_field(&row.block, "Stage") == Some(stage)
             && block_field(&row.block, "Reviewer") == Some(reviewer)
-            && block_field(&row.block, "Unit").is_none_or(str::is_empty)
+            && block_field(&row.block, "Unit").filter(|named| !named.is_empty()) == unit
         {
             request = Some(row);
         }
@@ -347,6 +379,23 @@ fn open_slot(record: &Path, relative: &str) -> Result<()> {
             .map_err(|err| EngineError::new(format!("{}: {err}", folder.display())))?;
     }
     links::refuse_link_in_chain(&anchor, Path::new(relative))
+}
+
+/// `unitManifestRefusal`: a manifest that names a repository the piece of
+/// work does not record is not one to rewrite (the code was written where
+/// the person put it, so the way on is to record that repository); any
+/// other is the agent's to write properly.
+fn manifest_refusal(unit: &str, path: &str, refusal: &Refusal, rewrite: &str) -> String {
+    if let Some(repo) = &refusal.unrecorded_repo {
+        let quoted = focus_js::json::stringify(&Value::String(repo.clone()));
+        return format!(
+            "unit \"{unit}\"'s source manifest at {path} names repo {quoted}, which this piece of work does not record. Ask the person whether this work also touches {repo}; if it does, run `focus engine intent add-repo {repo}` (it says what that means for the plan), then request the review again. Do not rewrite the manifest to drop a repo the code was written in."
+        );
+    }
+    format!(
+        "unit \"{unit}\" has no valid source manifest at {path} ({}). {rewrite}",
+        refusal.reason
+    )
 }
 
 /// `mintReviewRequestId`.
@@ -407,15 +456,24 @@ fn asked(
         );
     }
     let wf = open()?;
-    if flags.given("unit").is_some() {
+    let unit = flags.given("unit");
+    if flags.get("unit") == Some("") {
         bail!(
-            "log review --unit is not ported yet: Focus records the review of a stage, and not yet the review of one unit (its claim, the plan of units, the unit's source and its manifest)."
+            "log review --unit with an empty name is not ported: upstream records no unit and still reads one, and Focus does not answer that half-way. Name the unit, or leave --unit out."
         );
+    }
+    if unit.is_some() {
+        focus_lifecycle::unit::validate_live_unit_scope(&wf)?;
     }
     if wf.selection.intent.is_none() {
         bail!("Cannot resolve the active intent for review logging.");
     }
     if let Some(said) = flags.get("verdict") {
+        if unit.is_some() {
+            bail!(
+                "log review --unit with --verdict is not ported yet: Focus records a unit's review request, and not yet its verdict (the unit's source checked again and the record of the unit's review)."
+            );
+        }
         return record_verdict(&wf, &flags, stage, reviewer, said, notices);
     }
     let Some(pass) = flags
@@ -427,6 +485,7 @@ fn asked(
     let asked = Asked {
         stage,
         reviewer,
+        unit,
         single: flags.get("single") == Some("true"),
         retry_pending: flags.get("retry-pending") == Some("true"),
         // (`Number` of a run of digits: past what a number holds exactly it
@@ -447,6 +506,7 @@ fn asked(
             &wf,
             &ReviewCommand {
                 retry_pending: asked.retry_pending,
+                unit: None,
                 ..asked.command(asked.iteration)
             },
             platform_shell(),
@@ -461,6 +521,11 @@ fn asked(
         ("Stage", stage.to_owned()),
         ("Reviewer", reviewer.to_owned()),
     ];
+    // (`claimAttemptFields` adds the claim's generation only where a team
+    // claims units, which is refused by `validate_live_unit_scope`.)
+    if let Some(unit) = unit {
+        fields.push(("Unit", unit.to_owned()));
+    }
     if asked.single {
         fields.push(("Workflow", format!("single-stage:{stage}")));
     }
@@ -536,6 +601,7 @@ fn record_verdict(
     let asked = Asked {
         stage,
         reviewer,
+        unit: None,
         single: flags.get("single") == Some("true"),
         retry_pending: false,
         iteration: pass.parse::<f64>().unwrap_or(f64::INFINITY),
@@ -601,13 +667,19 @@ pub(crate) struct Context<'w> {
     pub(crate) require_required_artifacts: bool,
 }
 
-/// `loadContext`, without the receipts only a request scans and without
-/// the admissibility of a unit, which no ported command names.
+/// `loadContext`, without the receipts only a request scans. A unit's
+/// review is admissible (`admissible`, which a retry does not ask) only
+/// for a unit the plan of units names, that owes outputs of its kind and
+/// was not skipped; with no plan, only for a unit whose bolt started or
+/// merged.
+#[allow(clippy::too_many_lines)]
 pub(crate) fn load_context<'w>(
     wf: &'w Workflow,
     slug: &str,
     reviewer: &str,
+    unit: Option<&str>,
     single: bool,
+    admissible: bool,
 ) -> Step<Context<'w>> {
     let state = wf.read_state()?;
     let Some(node) = wf
@@ -631,6 +703,21 @@ pub(crate) fn load_context<'w>(
         ));
     }
     let per_unit = stage::has_unit_marker(node);
+    if unit.is_some() && !per_unit {
+        return refuse(format!("Stage \"{slug}\" is not per-unit; remove --unit."));
+    }
+    // `isAutonomousSwarmStage`: a unit of a subagent's stage of Construction
+    // built as a swarm is the swarm's, and its review is counted as the
+    // swarm counts it.
+    if unit.is_some()
+        && node.phase == "construction"
+        && stage::mode(node) == Some("subagent")
+        && focus_lifecycle::unit::construction_swarm_enabled(wf, &state)
+    {
+        return refuse(format!(
+            "log review --unit at \"{slug}\" is not ported where Construction is built as a swarm: whether the swarm owns the unit, and the review budget it is then given, is the swarm's question, and Focus runs no swarm yet."
+        ));
+    }
     let dag = per_unit.then(|| artifacts::resolve_bolt_dag(wf));
     let view = review_attempt::window(wf, &state, node, wf.events());
     let record = wf.record_dir();
@@ -643,13 +730,75 @@ pub(crate) fn load_context<'w>(
             per_unit,
             workspace_requires: stage::workspace_requires(node),
             reviewer,
-            unit: None,
+            unit,
             workflow: workflow.as_deref(),
         },
         &wf.install.graph,
         &|named| focus_evidence::review_record::read(record.as_deref(), named),
     )
     .map_err(Stop::Failed)?;
+    if admissible && let Some(unit) = unit {
+        let resolution = dag
+            .clone()
+            .unwrap_or_else(|| artifacts::resolve_bolt_dag(wf));
+        match &resolution {
+            Dag::Malformed { reason, detail } => {
+                return refuse(format!(
+                    "Cannot record review for \"{slug}\" unit \"{unit}\": the authoritative unit DAG is {reason} ({detail}). Fix unit-of-work-dependency.md before recording a per-unit review."
+                ));
+            }
+            Dag::None
+                if !attempt.bolt_started
+                    && !view.merged_bolt_units.iter().any(|known| known == unit) =>
+            {
+                return refuse(format!(
+                    "Cannot record review for \"{slug}\" unit \"{unit}\": no authoritative unit DAG exists and no matching active or merged Bolt attempt was found. Run `focus-bolt.ts start --name \"{unit}\" --batch 1` before retrying this per-unit review, or remove --unit and record a stage-level no-DAG review."
+                ));
+            }
+            Dag::Ok {
+                units, unit_kinds, ..
+            } => {
+                if !units.iter().any(|known| known == unit) {
+                    return refuse(format!(
+                        "Cannot record review for \"{slug}\" unit \"{unit}\": it is not present in the authoritative unit DAG ({}).",
+                        units.join(", ")
+                    ));
+                }
+                let kind = unit_kinds.as_ref().and_then(|kinds| {
+                    kinds
+                        .iter()
+                        .find(|(name, _)| name == unit)
+                        .map(|(_, kind)| kind.as_str())
+                });
+                if artifacts::filter_produces_by_kind(
+                    stage::produces_kinds(node),
+                    &node.produces,
+                    kind,
+                )
+                .is_empty()
+                {
+                    return refuse(format!(
+                        "Cannot record review for \"{slug}\": unit \"{unit}\" has no applicable required outputs for its kind."
+                    ));
+                }
+            }
+            Dag::None => {}
+        }
+        let skipped = focus_lifecycle::unit_lifecycle::snapshot(
+            &wf.events(),
+            slug,
+            &state,
+            &|_| None,
+            false,
+            &wf.install.graph,
+        )
+        .skipped;
+        if skipped.iter().any(|(name, _)| name == unit) {
+            return refuse(format!(
+                "Cannot record review for \"{slug}\": unit \"{unit}\" was skipped for this stage, so it has nothing to review."
+            ));
+        }
+    }
     if let Some(ambiguity) = &attempt.ambiguity {
         return refuse(format!(
             "Cannot record review for \"{slug}\": {ambiguity} makes the current review attempt chronology ambiguous. Record a fresh stage/jump boundary, then request the review again."
@@ -688,6 +837,7 @@ fn request(
     let Asked {
         stage: slug,
         reviewer,
+        unit,
         single,
         retry_pending,
         iteration,
@@ -704,7 +854,7 @@ fn request(
         class,
         merged,
         require_required_artifacts,
-    } = load_context(wf, slug, reviewer, single)?;
+    } = load_context(wf, slug, reviewer, unit, single, !retry_pending)?;
     let budget = match class {
         "none" => 0.0,
         "advisory" => 1.0,
@@ -737,13 +887,13 @@ fn request(
             workflow: workflow.as_deref(),
             state: Some(&state),
             scope: None,
-            unit: None,
+            unit,
         },
     )?;
     let pending: Option<Status> = review_pending::pending_review_request_status(
         wf,
         node,
-        None,
+        unit,
         &attempt,
         PendingAsked {
             require_required_artifacts,
@@ -764,11 +914,17 @@ fn request(
         } => *change_control_read,
     };
     let mut notices = Vec::new();
+    // A review of a unit whose code or documents changed after its review,
+    // with checkpoints on, re-checks that change: it is reviewed, not
+    // accepted.
+    let recheck = unit.is_some()
+        && focus_state::fields::get_field(&state, "Construction Checkpoints") == Some("enabled");
     if receipts.change_control_read || summary_read {
         change_control::governed_guard_policy(wf, &held, &state)?;
         let mut accepted: Vec<Accepted<'_>> = receipts
             .accepted_changes
             .iter()
+            .filter(|change| !recheck || change.unit.as_deref() != unit)
             .map(|change| Accepted {
                 checkpoint: "review-receipt",
                 stage: &change.stage,
@@ -828,21 +984,41 @@ fn request(
 
     // --- What is stale, and what the one recovery is --------------------
     let expected = attempt.request_count as f64 + 1.0;
-    let same_scope = receipts.newest_source_unit.is_none();
+    let same_scope = receipts.newest_source_unit.as_deref() == unit;
     let source_stale = same_scope && receipts.source_stale;
-    let artifact_stale = receipts.stage_stale;
+    // A unit whose reviewed work changed, whether the Guard Policy made its
+    // review stale or accepted the change, gets the same one recovery pass.
+    let artifact_stale = match unit {
+        Some(unit) => {
+            receipts.unit_stale.has(unit)
+                || receipts
+                    .accepted_changes
+                    .iter()
+                    .any(|change| change.unit.as_deref() == Some(unit))
+        }
+        None => receipts.stage_stale,
+    };
+    // With Construction checkpoints on, a review of a unit whose reviewed
+    // code changed outside any review re-checks that change: it is the
+    // recovery pass, and the person's approval of the unit since the last
+    // re-check opens a fresh one.
+    let checkpoint_unit = unit.filter(|_| recheck);
+    let unit_source_stale =
+        !artifact_stale && checkpoint_unit.is_some_and(|unit| receipts.unit_source_moved.has(unit));
     let scope_stale = env::var("SKIP_SOURCE_FRESHNESS").as_deref() != Some("1")
         && !single
-        && (source_stale || artifact_stale);
+        && (source_stale || artifact_stale || unit_source_stale);
     let source_recovery_spent = source_stale
         && (receipts.source_recovery_spent
             || receipts
                 .source_stale_progress
                 .is_some_and(|progress| progress.recovery_spent));
-    let recovery_spent = attempt.recovery_spent || source_recovery_spent;
+    let recovery_spent = !checkpoint_unit
+        .is_some_and(|unit| receipts.unit_recheck_reopened.has(unit))
+        && (attempt.recovery_spent || source_recovery_spent);
     // A review the person asked for is never refused for want of passes.
     let mut asked_for: Option<bool> = None;
-    let mut person = || *asked_for.get_or_insert_with(|| person_asked(wf, slug, reviewer));
+    let mut person = || *asked_for.get_or_insert_with(|| person_asked(wf, slug, reviewer, unit));
     let again = |pass: f64| request_command(wf, &asked.command(pass), shell);
     let start_again = |pass: f64| {
         #[allow(clippy::float_cmp)]
@@ -860,7 +1036,7 @@ fn request(
     let spent = || {
         recovery_spent_message(
             slug,
-            Some(&guidance(wf, &state, slug)),
+            Some(&guidance(wf, &state, slug, unit)),
             request_changes_reset_is_executable(&state, slug),
         )
     };
@@ -868,7 +1044,7 @@ fn request(
         already_requested_message(
             slug,
             attempt.recovery_iteration.unwrap_or(iteration),
-            &guidance(wf, &state, slug),
+            &guidance(wf, &state, slug, unit),
             request_changes_reset_is_executable(&state, slug),
         )
     };
@@ -925,7 +1101,7 @@ fn request(
         let Some(record) = record.as_deref() else {
             return refuse("Cannot resolve the active intent record.".to_owned());
         };
-        let draft = review_paths::draft_relative_path(slug, None, &attempt_id, iteration, Some(id))
+        let draft = review_paths::draft_relative_path(slug, unit, &attempt_id, iteration, Some(id))
             .map_err(Stop::Failed)?;
         if let Err(error) = open_slot(record, &draft) {
             return refuse(format!(
@@ -960,6 +1136,54 @@ fn request(
         if let Some(source) = &source {
             snapshot::write_workspace_snapshot(&wf.layout, &wf.selection, slug, source)?;
         }
+        // A unit of a per-unit stage binds the unit's own source as well:
+        // the listing its manifest claims, kept behind its fingerprint.
+        let Some(unit) = unit.filter(|_| stage::has_unit_marker(node) && !single) else {
+            return Ok(());
+        };
+        let manifest = match unit_source::read_manifest(wf, slug, unit) {
+            Ok(manifest) => manifest,
+            Err(Unread::NotPorted(what)) => {
+                return Err(Stop::Failed(format!(
+                    "The source manifest of unit \"{unit}\" in \"{slug}\" is behind {what}, and Focus does not read that yet: the review request cannot bind the unit's source."
+                )));
+            }
+            Err(Unread::Failed(error)) => return Err(error.into()),
+            Err(Unread::Refused(refusal)) => {
+                let record = wf
+                    .record_dir()
+                    .and_then(|record| {
+                        record
+                            .strip_prefix(&wf.layout.project)
+                            .ok()
+                            .map(|rel| rel.to_string_lossy().replace('\\', "/"))
+                    })
+                    .unwrap_or_else(|| "focus".to_owned());
+                let path = format!("{record}/construction/{unit}/{slug}/source-manifest.json");
+                return refuse(format!(
+                    "Cannot record REVIEW_REQUESTED for \"{slug}\": {}",
+                    manifest_refusal(
+                        unit,
+                        &path,
+                        &refusal,
+                        "Write the manifest listing every application-source path the reviewer will inspect, then dispatch the review."
+                    )
+                ));
+            }
+        };
+        let bound = match &source {
+            None => UNBINDABLE.to_owned(),
+            Some(source) => snapshot::write_unit_snapshot(
+                &wf.layout,
+                &wf.selection,
+                slug,
+                unit,
+                &source.listing,
+                &manifest.model,
+                &manifest.raw_bytes_sha256,
+            )?,
+        };
+        set(fields, "Unit Source Fingerprint", bound);
         Ok(())
     };
     let emit = |fields: &[(&'static str, String)]| -> Step<()> {
@@ -1001,7 +1225,7 @@ fn request(
                 num::to_string(iteration)
             ));
         }
-        let Some(taken) = review_artifacts::snapshot(wf, node, None, artifact_options) else {
+        let Some(taken) = review_artifacts::snapshot(wf, node, unit, artifact_options) else {
             return refuse(format!(
                 "Cannot retry review for \"{slug}\": the declared artifact set could not be captured as one stable snapshot. Restore regular artifact files and retry."
             ));
@@ -1020,8 +1244,10 @@ fn request(
         // retry: it gains a request id and the source fingerprint, keeps
         // its artifact fingerprint, and is marked so the ledger shows it.
         let workspace = stage::workspace_requires(node);
-        let mut upgraded =
-            binding.request_id.is_none() || (workspace && binding.source_fingerprint.is_none());
+        let binds_unit = unit.is_some() && stage::has_unit_marker(node) && !single;
+        let mut upgraded = binding.request_id.is_none()
+            || (workspace && binding.source_fingerprint.is_none())
+            || (workspace && binds_unit && binding.unit_source_fingerprint.is_none());
         if workspace {
             stamp_source(&mut fields)?;
             let current = fields
@@ -1033,6 +1259,19 @@ fn request(
             {
                 return refuse(format!(
                     "Refusing review retry for \"{slug}\": workspace source no longer matches REVIEW_REQUESTED iteration {}. A retry cannot rebaseline source changed while review was pending.{}",
+                    num::to_string(iteration),
+                    start_again(iteration)
+                ));
+            }
+            let current_unit = fields
+                .iter()
+                .find(|(name, _)| *name == "Unit Source Fingerprint")
+                .map(|(_, value)| value.as_str());
+            if let Some(recorded) = &binding.unit_source_fingerprint
+                && current_unit != Some(recorded.as_str())
+            {
+                return refuse(format!(
+                    "Refusing review retry for \"{slug}\": unit source or source-manifest.json no longer matches REVIEW_REQUESTED iteration {}. A retry cannot rebaseline changed unit source.{}",
                     num::to_string(iteration),
                     start_again(iteration)
                 ));
@@ -1065,6 +1304,9 @@ fn request(
         }
         if let Some(source) = &binding.source_fingerprint {
             set(&mut fields, "Source Fingerprint", source.clone());
+        }
+        if let Some(source) = &binding.unit_source_fingerprint {
+            set(&mut fields, "Unit Source Fingerprint", source.clone());
         }
         if let Some(cause) = &binding.recovery_cause {
             set(&mut fields, "Recovery Cause", cause.clone());
@@ -1099,7 +1341,7 @@ fn request(
                 again(replaced_pass)
             ));
         }
-        let Some(taken) = review_artifacts::snapshot(wf, node, None, artifact_options) else {
+        let Some(taken) = review_artifacts::snapshot(wf, node, unit, artifact_options) else {
             return refuse(format!(
                 "Cannot start review for \"{slug}\": a required output document is missing or unreadable. Create every required output document for this stage, then retry the review."
             ));
@@ -1194,7 +1436,7 @@ fn request(
             .to_owned(),
         );
     }
-    let Some(taken) = review_artifacts::snapshot(wf, node, None, artifact_options) else {
+    let Some(taken) = review_artifacts::snapshot(wf, node, unit, artifact_options) else {
         return refuse(format!(
             "Cannot start review for \"{slug}\": a required output document is missing or unreadable. Create every required output document for this stage, then retry the review."
         ));
