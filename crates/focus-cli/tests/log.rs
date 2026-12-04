@@ -114,29 +114,18 @@ fn unit_review(stage: &str, unit: &str, more: &[&str]) -> Vec<String> {
     args
 }
 
-/// Deliberate deviation. What one unit's review may carry that Focus has
-/// not ported: a unit with no name, which upstream reads as one unit's
-/// review and refuses only when it writes the row; and the unit's verdict
-/// (slice 5k-ii-c). Focus refuses each by name and records nothing.
+/// Deliberate deviation. A unit with no name, which upstream reads as one
+/// unit's review and refuses only when it writes the row. Focus refuses
+/// the empty name by name and records nothing.
 #[test]
-fn a_units_empty_name_and_verdict_are_refused_by_name() {
+fn a_units_empty_name_is_refused_by_name() {
     let root = project("reviews");
-    let refused = |args: Vec<String>| {
+    let empty = "log review --unit with an empty name is not ported: upstream records no unit and still reads one, and Focus does not answer that half-way. Name the unit, or leave --unit out.";
+    for more in [&[][..], &["--verdict", "READY"][..]] {
+        let args = unit_review("functional-design", "", more);
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
-        refusal(&root, &args)
-    };
-    assert_eq!(
-        refused(unit_review("functional-design", "", &[])),
-        "log review --unit with an empty name is not ported: upstream records no unit and still reads one, and Focus does not answer that half-way. Name the unit, or leave --unit out."
-    );
-    assert_eq!(
-        refused(unit_review(
-            "functional-design",
-            "auth",
-            &["--verdict", "READY"]
-        )),
-        "log review --unit with --verdict is not ported yet: Focus records a unit's review request, and not yet its verdict (the unit's source checked again and the record of the unit's review)."
-    );
+        assert_eq!(refusal(&root, &args), empty, "{more:?}");
+    }
     let _ = fs::remove_dir_all(root);
 }
 

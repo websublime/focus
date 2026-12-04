@@ -24,7 +24,8 @@
 //! own ([`Refused`]), as upstream's does (`emitError`); a request that is
 //! refused says none, as upstream's says none.
 //!
-//! A request may name a unit (`--unit`) of a stage that runs for each unit:
+//! A request and its verdict may name a unit (`--unit`) of a stage that
+//! runs for each unit:
 //! the unit must be live in the plan of units, have a bolt and outputs of
 //! its kind, and not be skipped; the request is bound to the unit's own
 //! source too (`Unit Source Fingerprint`, kept beside the record), which a
@@ -35,8 +36,6 @@
 //!
 //! Refused by name, each until the slice that brings it:
 //!
-//! - `--unit` with `--verdict`: the unit's source checked again and the
-//!   record of the unit's review (slice 5k-ii-c).
 //! - `--unit` where Construction is built as a swarm: whether the swarm
 //!   owns the unit is the swarm's question, and Focus runs no swarm.
 //! - `--unit ""`: upstream records no unit and still reads one.
@@ -56,9 +55,6 @@
 //! Mutating each condition here against the differential leaves these,
 //! which no check tells apart:
 //!
-//! - **The newest review of the source is the request's own scope.** Which
-//!   scope reviewed the source last differs only once a unit's verdict is
-//!   recorded with the source, which is slice 5k-ii-c's.
 //! - **The next pass is counted over every request, the budget over the
 //!   ones since a unit started a step again.** The two counts differ only
 //!   for a unit.
@@ -70,12 +66,15 @@
 //!   request.** That is a request of the retired appendix protocol, which
 //!   no check writes; the reader it asks is compared by the corpus.
 //!
-//! And of a unit's request, against the checks of `log/review/request/unit*`
-//! and the tests of the deviations:
+//! And of a unit's request, against the checks of `log/review/*/unit*` and
+//! the tests of the deviations:
 //!
 //! - **The unit's source moved outside a review, its recheck reopened, and
-//!   the scope of a recheck.** Each needs a verdict of the unit recorded
-//!   with its source, which Focus does not record yet (slice 5k-ii-c); the
+//!   the scope of a recheck.** Where a unit's claimed source moves after
+//!   its verdict, the receipts make the verdict itself stale (or, with the
+//!   policy relaxed, accept the change for the unit), and that recovery is
+//!   the one the moved source would give; the reopening needs the person's
+//!   approval at a unit's checkpoint, which Focus does not record yet. The
 //!   receipts they read are compared by the corpus.
 //! - **A request bound to the workspace and not to the unit's source is
 //!   modernized on its retry, and the retry repeats the unit's source.** No
@@ -85,7 +84,8 @@
 //!   way on in a guard's sentence, and a record that is outside the
 //!   project.** No check tells the stage's staleness from the unit's at a
 //!   pass the unit may take, the way on read for the stage reads the same
-//!   as the unit's in every check that reaches it, and the record is always under the project.
+//!   as the unit's in every check that reaches it, and the record is
+//!   always under the project.
 //! - **The swarm refused at any phase, or any mode.** A stage that runs for
 //!   each unit is of Construction and run by a subagent.
 
@@ -381,11 +381,26 @@ fn open_slot(record: &Path, relative: &str) -> Result<()> {
     links::refuse_link_in_chain(&anchor, Path::new(relative))
 }
 
+/// Where a unit's source manifest is, as a refusal names it: from the
+/// project, under the intent's record (`focus` when there is none).
+pub(crate) fn manifest_path(wf: &Workflow, slug: &str, unit: &str) -> String {
+    let record = wf
+        .record_dir()
+        .and_then(|record| {
+            record
+                .strip_prefix(&wf.layout.project)
+                .ok()
+                .map(|rel| rel.to_string_lossy().replace('\\', "/"))
+        })
+        .unwrap_or_else(|| "focus".to_owned());
+    format!("{record}/construction/{unit}/{slug}/source-manifest.json")
+}
+
 /// `unitManifestRefusal`: a manifest that names a repository the piece of
 /// work does not record is not one to rewrite (the code was written where
 /// the person put it, so the way on is to record that repository); any
 /// other is the agent's to write properly.
-fn manifest_refusal(unit: &str, path: &str, refusal: &Refusal, rewrite: &str) -> String {
+pub(crate) fn manifest_refusal(unit: &str, path: &str, refusal: &Refusal, rewrite: &str) -> String {
     if let Some(repo) = &refusal.unrecorded_repo {
         let quoted = focus_js::json::stringify(&Value::String(repo.clone()));
         return format!(
@@ -469,12 +484,7 @@ fn asked(
         bail!("Cannot resolve the active intent for review logging.");
     }
     if let Some(said) = flags.get("verdict") {
-        if unit.is_some() {
-            bail!(
-                "log review --unit with --verdict is not ported yet: Focus records a unit's review request, and not yet its verdict (the unit's source checked again and the record of the unit's review)."
-            );
-        }
-        return record_verdict(&wf, &flags, stage, reviewer, said, notices);
+        return record_verdict(&wf, &flags, stage, reviewer, unit, said, notices);
     }
     let Some(pass) = flags
         .given("iteration")
@@ -580,6 +590,7 @@ fn record_verdict(
     flags: &flags::Flags,
     stage: &str,
     reviewer: &str,
+    unit: Option<&str>,
     said: &str,
     notices: &mut Vec<String>,
 ) -> Result<Value> {
@@ -601,7 +612,7 @@ fn record_verdict(
     let asked = Asked {
         stage,
         reviewer,
-        unit: None,
+        unit,
         single: flags.get("single") == Some("true"),
         retry_pending: false,
         iteration: pass.parse::<f64>().unwrap_or(f64::INFINITY),
@@ -612,6 +623,9 @@ fn record_verdict(
         ("Stage", stage.to_owned()),
         ("Reviewer", reviewer.to_owned()),
     ];
+    if let Some(unit) = unit {
+        fields.push(("Unit", unit.to_owned()));
+    }
     if asked.single {
         fields.push(("Workflow", format!("single-stage:{stage}")));
     }
@@ -1150,16 +1164,7 @@ fn request(
             }
             Err(Unread::Failed(error)) => return Err(error.into()),
             Err(Unread::Refused(refusal)) => {
-                let record = wf
-                    .record_dir()
-                    .and_then(|record| {
-                        record
-                            .strip_prefix(&wf.layout.project)
-                            .ok()
-                            .map(|rel| rel.to_string_lossy().replace('\\', "/"))
-                    })
-                    .unwrap_or_else(|| "focus".to_owned());
-                let path = format!("{record}/construction/{unit}/{slug}/source-manifest.json");
+                let path = manifest_path(wf, slug, unit);
                 return refuse(format!(
                     "Cannot record REVIEW_REQUESTED for \"{slug}\": {}",
                     manifest_refusal(

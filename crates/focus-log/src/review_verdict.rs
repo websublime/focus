@@ -17,7 +17,12 @@
 //! records `NOT-READY` without one, and its row says no reviewer gave the
 //! verdict (`Review Finished: no`).
 //!
-//! `--unit` is refused before this module is reached.
+//! A unit's verdict is read out of the unit's slot, joins the unit's list
+//! of findings and writes the unit's record. At a stage that writes code
+//! it is bound to the unit's own source as its request was: the manifest
+//! has to be one, and the source it claims has to be the one the request
+//! kept, unless the Guard Policy lets the change through (the verdict then
+//! covers the source the reviewer was given).
 //!
 //! # What upstream tests that changes no answer
 //!
@@ -27,7 +32,19 @@
 //!
 //! In a swarm the verdict also removes the dispatch record of the main
 //! workspace (`removeParentReviewerDispatch`). That is asked of a unit's
-//! worktree, and `--unit` is refused before this module is reached.
+//! worktree, and Focus refuses to work inside a delegated worktree before
+//! this module is reached (and a unit's review where Construction is a
+//! swarm, in `load_context`).
+//!
+//! Of a unit's verdict, against the checks of `log/review/*/unit*`: the
+//! unit's snapshot written again when the source has not moved (the
+//! request wrote the same one under the same name) and not written when it
+//! moved (the next request writes it); a source or manifest that cannot be
+//! read (the request was refused for it, and nothing in a check makes it
+//! unreadable in between); the unit named to the summary's admission (no
+//! check owes a unit's summary at its review); and the unit named when the
+//! table of a stage run by itself is read (it names no finding a check
+//! can see).
 //!
 //! Five more, among the three reviews, each one said again at its line.
 //! A section that is the review is not also "no review" (`embeddedLegacy`
@@ -47,7 +64,8 @@ use focus_evidence::review_findings::{self, Finding};
 use focus_evidence::review_record::{self, StoredFinding, Written};
 use focus_evidence::review_shown::{self, Context as Shown};
 use focus_evidence::review_text::{self, Expected, Validity};
-use focus_evidence::source::snapshot::UNBINDABLE;
+use focus_evidence::source::manifest::Unread;
+use focus_evidence::source::snapshot::{self, UNBINDABLE};
 use focus_evidence::source::state::same_workspace_source;
 use focus_js::{EngineError, Result, num, re};
 use focus_lifecycle::change_control::{self, Accepted};
@@ -58,10 +76,13 @@ use focus_lifecycle::review_receipts::REVIEW_FINISHED_FIELD;
 use focus_lifecycle::review_request::request_command;
 use focus_lifecycle::summary_evidence::{self, Asked as SummaryAsked, Evidence};
 use focus_lifecycle::workflow::Workflow;
-use focus_lifecycle::{gates, stage};
+use focus_lifecycle::{gates, stage, unit_source};
 use focus_workspace::{files, links, observer};
 
-use crate::review::{Asked, Context, Step, Stop, load_context, platform_shell, refuse, set};
+use crate::review::{
+    Asked, Context, Step, Stop, load_context, manifest_path, manifest_refusal, platform_shell,
+    refuse, set,
+};
 
 /// What a verdict that was recorded says back.
 pub(crate) struct Recorded {
@@ -224,6 +245,7 @@ pub(crate) fn verdict(
     let Asked {
         stage: slug,
         reviewer,
+        unit,
         single,
         iteration,
         ..
@@ -238,7 +260,7 @@ pub(crate) fn verdict(
         require_required_artifacts,
         class,
         ..
-    } = load_context(wf, slug, reviewer, None, single, true)?;
+    } = load_context(wf, slug, reviewer, unit, single, false)?;
     let pass = num::to_string(iteration);
     #[allow(clippy::float_cmp)]
     let Some(pending) = attempt
@@ -262,7 +284,7 @@ pub(crate) fn verdict(
             workflow: workflow.as_deref(),
             state: Some(&state),
             scope: None,
-            unit: None,
+            unit,
         },
     )?;
     let (Evidence::Ok {
@@ -308,7 +330,7 @@ pub(crate) fn verdict(
         let pending = review_pending::pending_review_request_status(
             wf,
             node,
-            None,
+            unit,
             &attempt,
             PendingAsked {
                 require_required_artifacts,
@@ -353,16 +375,43 @@ pub(crate) fn verdict(
         require_required_artifacts,
         merged_bolt_units: Some(&merged),
     };
-    let Some(taken) = review_artifacts::snapshot(wf, node, None, artifact_options) else {
+    let Some(taken) = review_artifacts::snapshot(wf, node, unit, artifact_options) else {
         return refuse(format!(
             "Cannot record review for \"{slug}\": the declared artifact set changed during the snapshot or is no longer a set of regular files."
         ));
+    };
+    // A unit of a per-unit stage that writes the workspace is bound to its
+    // own source too: the manifest that claims it has to be one.
+    let binds_unit_source =
+        unit.filter(|_| stage::workspace_requires(node) && stage::has_unit_marker(node) && !single);
+    let manifest = match binds_unit_source {
+        None => None,
+        Some(unit) => match unit_source::read_manifest(wf, slug, unit) {
+            Ok(manifest) => Some(manifest),
+            Err(Unread::NotPorted(what)) => {
+                return Err(Stop::Failed(format!(
+                    "The source manifest of unit \"{unit}\" in \"{slug}\" is behind {what}, and Focus does not read that yet: the verdict cannot be bound to the unit's source."
+                )));
+            }
+            Err(Unread::Failed(error)) => return Err(error.into()),
+            Err(Unread::Refused(refusal)) => {
+                return refuse(format!(
+                    "Cannot record review for \"{slug}\": {}",
+                    manifest_refusal(
+                        unit,
+                        &manifest_path(wf, slug, unit),
+                        &refusal,
+                        "Write the manifest listing every application-source path this unit created or modified, including shell- or generator-written files, then request and record the review again."
+                    )
+                ));
+            }
+        },
     };
     let Some(record) = record.as_deref() else {
         return refuse("Cannot resolve the active intent record.".to_owned());
     };
     let attempt_id = review_paths::attempt_id(&attempt.floor);
-    let record_relative = review_paths::record_relative_path(slug, None, &attempt_id, iteration)
+    let record_relative = review_paths::record_relative_path(slug, unit, &attempt_id, iteration)
         .map_err(Stop::Failed)?;
 
     // A request whose outputs or source changed is requested again at the
@@ -372,7 +421,7 @@ pub(crate) fn verdict(
         let status = review_pending::pending_review_request_status(
             wf,
             node,
-            None,
+            unit,
             &attempt,
             PendingAsked {
                 require_required_artifacts,
@@ -415,7 +464,7 @@ pub(crate) fn verdict(
     // request from before per-request files, the pass's shared file.
     let draft = review_paths::draft_relative_path(
         slug,
-        None,
+        unit,
         &attempt_id,
         iteration,
         if pending.own_review_file {
@@ -560,9 +609,13 @@ pub(crate) fn verdict(
     // The receipt is bound to the source the reviewer inspected. Only a
     // stage that writes the workspace carries this binding.
     let mut source_fingerprint: Option<String> = None;
+    let mut unit_fingerprint: Option<String> = None;
     if stage::workspace_requires(node) {
-        let current = review_pending::current_source(wf)?
-            .map_or_else(|| UNBINDABLE.to_owned(), |source| source.fingerprint);
+        let source = review_pending::current_source(wf)?;
+        let current = source.as_ref().map_or_else(
+            || UNBINDABLE.to_owned(),
+            |source| source.fingerprint.clone(),
+        );
         let Some(requested) = &binding.source_fingerprint else {
             return refuse(format!(
                 "Refusing REVIEW_COMPLETED for \"{slug}\": the matching REVIEW_REQUESTED iteration {pass} has no source fingerprint. Modernize that exact request with --retry-pending before recording the verdict."
@@ -579,6 +632,48 @@ pub(crate) fn verdict(
         set(&mut fields, "Request Source Fingerprint", requested.clone());
         set(&mut fields, "Source Fingerprint", requested.clone());
         source_fingerprint = Some(requested.clone());
+        // The unit's own source, as its manifest claims it now.
+        if let Some(unit) = binds_unit_source {
+            let now = match (&source, &manifest) {
+                (Some(source), Some(manifest)) => focus_evidence::source::unit::fingerprint(
+                    &source.listing,
+                    &manifest.model,
+                    &manifest.raw_bytes_sha256,
+                )
+                .map_err(Stop::Failed)?,
+                _ => UNBINDABLE.to_owned(),
+            };
+            let Some(requested) = &binding.unit_source_fingerprint else {
+                return refuse(format!(
+                    "Refusing REVIEW_COMPLETED for \"{slug}\": the matching REVIEW_REQUESTED iteration {pass} has no unit source fingerprint. Modernize that exact request with --retry-pending before recording the verdict."
+                ));
+            };
+            let moved = now != *requested;
+            if moved && !changes_accepted {
+                return refuse(format!(
+                    "Refusing REVIEW_COMPLETED for \"{slug}\": unit source or source-manifest.json changed after REVIEW_REQUESTED iteration {pass}. {}",
+                    changed_remedy(
+                        "Restore the requested unit source state and re-dispatch the reviewer."
+                    )?
+                ));
+            }
+            // A change the Guard Policy let through: the verdict covers the
+            // source the reviewer was given, whose listing the request kept.
+            let bound = if moved { requested.clone() } else { now };
+            set(&mut fields, "Unit Source Fingerprint", bound.clone());
+            if !moved && let (Some(source), Some(manifest)) = (&source, &manifest) {
+                snapshot::write_unit_snapshot(
+                    &wf.layout,
+                    &wf.selection,
+                    slug,
+                    unit,
+                    &source.listing,
+                    &manifest.model,
+                    &manifest.raw_bytes_sha256,
+                )?;
+            }
+            unit_fingerprint = Some(bound);
+        }
     }
 
     // The findings: the review's table, joined to the stage's list. A stage
@@ -593,13 +688,13 @@ pub(crate) fn verdict(
         String::from_utf8_lossy(&review_bytes).into_owned()
     };
     let table =
-        review_findings::read_findings_table(&record_body, &finding_artifact, Some(verdict), None);
+        review_findings::read_findings_table(&record_body, &finding_artifact, Some(verdict), unit);
     let derived = if workflow.is_none() {
         let derived = review_derived::derive(
             wf,
             node,
             &finding_artifact,
-            None,
+            unit,
             Some(&Pending {
                 artifact: &finding_artifact,
                 body: &record_body,
@@ -630,14 +725,14 @@ pub(crate) fn verdict(
             vec![review_findings::unreadable_findings_table_finding(
                 &finding_artifact,
                 reason,
-                None,
+                unit,
             )]
         }
         (None, None) => table.findings,
     };
     let written = Written {
         stage: slug.to_owned(),
-        unit: None,
+        unit: unit.map(str::to_owned),
         workflow: workflow.clone(),
         attempt: attempt_id,
         iteration,
@@ -650,7 +745,7 @@ pub(crate) fn verdict(
             .and_then(|legacy| legacy.challenge.clone()),
         artifact_fingerprint,
         source_fingerprint,
-        unit_source_fingerprint: None,
+        unit_source_fingerprint: unit_fingerprint,
         findings: findings
             .iter()
             .map(|finding| stored(finding, derived.is_some()))

@@ -2362,7 +2362,7 @@ O caminho do pedido são 560 linhas de `handleReview` e uma dúzia de funções 
 | --- | --- |
 | `--verdict` | 2e-iv-a. Levantado |
 | `--review-file`; o `NOT-READY` sem revisão de um pedido já repetido; a secção `## Review` acrescentada ao artefacto | 2e-iv-b. Levantados |
-| `--unit` | O pedido levantado na 5k-ii-b; o veredicto é a 5k-ii-c, recusado pelo nome até lá |
+| `--unit` | O pedido levantado na 5k-ii-b, o veredicto na 5k-ii-c |
 | Um pedido feito enquanto a Guard Policy deixou passar uma mudança, ou foi mudada desde a última vez que o ledger a gravou (`recordAcceptedChanges`, `governedGuardPolicy`: as linhas `CHANGE_ACCEPTED` e `GUARD_POLICY_SET`) | 2e-ii, que o levantou: até lá era recusado pelo nome, porque seguir sem as linhas deixava a mudança por dizer |
 | A pergunta de recuperação depois da frase de um guard, e a série da recusa | Levantado na 4c-ii: a pergunta imprime-se e a série grava-se, e as duas comparam-se |
 | A recusa de um pedido sem ligação válida (`requestBinding === null`) | Em lado nenhum: é código morto no original. A contagem salta uma linha de pedido sem ligação, e por isso nenhum pedido pendente a tem |
@@ -2373,7 +2373,7 @@ O caminho do pedido são 560 linhas de `handleReview` e uma dúzia de funções 
 | --- | --- | --- |
 | `log/review/request/unit_not_ported` | Lê a unit e recusa ou grava nos seus termos | Recusava pelo nome. Levantado na 5k-ii-b: o pedido compara-se em `log/review/request/unit*` |
 | `log/review/request/unit_empty` | Lê a revisão como de uma unit sem nome e falha só ao escrever a linha (`Unit name is empty`) | Recusa o nome vazio pelo nome, antes de ler |
-| `log/review/request/unit_verdict_not_ported` | Grava o veredicto da unit | Recusa pelo nome (5k-ii-c) |
+| `log/review/request/unit_verdict_not_ported` | Grava o veredicto da unit | Recusava pelo nome. Levantado na 5k-ii-c: o veredicto compara-se em `log/review/verdict/unit*` |
 | `log/review/request/unit_swarm` | Pergunta se o swarm é dono da unit e conta a revisão com a classe da stage | Recusa pelo nome o pedido de uma unit numa stage de subagente de Construction construída como swarm |
 | `log/review/request/verdict_not_ported` | Grava ou recusa o veredicto | Recusava pelo nome. Levantado na 2e-iv-a: o veredicto compara-se em `log/review/verdict/*` |
 | `log/review/verdict/review_file_not_ported`, `not_ready_after_a_retry_not_ported`, `appended_section_not_ported` | Lê o ficheiro nomeado, grava o `NOT-READY` sem revisão, lê a secção acrescentada | Recusava cada um pelo nome. Levantados na 2e-iv-b: comparam igual em `review_file_named*`, `not_ready_after_a_retry*` e `appended_section*` |
@@ -3823,7 +3823,8 @@ A fatia junta coisas de tamanhos muito diferentes: verbos de `state` que não t�
 | 5k-i. As perguntas e respostas de uma unit | `log decision --unit` e `log answer --unit`: a linha leva a unit, e a resposta é à pergunta dessa unit (a mensagem que herda, as que chegaram antes da pergunta, a pergunta do sumário que tem aberta) | A recusa dos dois flags pelo nome | Feita (abaixo) |
 | 5k-ii-a. Os recibos de uma unit presos à sua fonte | O veredicto de uma unit que gravou a fonte da unit, pesado contra o manifesto e a listagem que o revisor viu; o pedido pendente de uma unit numa stage que escreve código | As duas recusas pelo nome (recibos e pedido pendente) | Feita (abaixo) |
 | 5k-ii-b. O pedido de revisão de uma unit | `log review --unit` sem `--verdict`: o âmbito vivo, a admissão da unit (DAG, bolt, saídas do seu tipo, unit saltada), a contagem e a recuperação da unit, o re-check de Construction, a fonte da unit ligada ao pedido e ao retry | A recusa pelo nome de `--unit` | Feita (abaixo) |
-| 5k-ii-c em diante | O veredicto de `log review --unit`; os recibos por unit na admissão, no congelamento e no brief; `construction-checkpoints` (o que um checkpoint de unit prova e quem o aprovou) e, com ele, uma stage de Construction em `advance` e nos gates; `bolt` sem worktree (verificar, perguntar, aprovar e rejeitar um checkpoint) | O limite 1 de M3 | Por fazer, por esta ordem (cada uma lê a anterior); parte-se quando lá chegar |
+| 5k-ii-c. O veredicto de uma unit | `log review --unit --verdict`: lido do slot da unit, com as findings na lista da unit e o registo da unit; numa stage que escreve código, preso à fonte da unit como o pedido (o manifesto, a fonte que reclama, a mudança que a política deixa passar) | A recusa pelo nome do veredicto de uma unit | Feita (abaixo) |
+| 5k-ii-d em diante | Os recibos por unit na admissão, no congelamento e no brief; `construction-checkpoints` (o que um checkpoint de unit prova e quem o aprovou) e, com ele, uma stage de Construction em `advance` e nos gates; `bolt` sem worktree (verificar, perguntar, aprovar e rejeitar um checkpoint) | O limite 1 de M3 | Por fazer, por esta ordem (cada uma lê a anterior); parte-se quando lá chegar |
 
 ### Fatia 5a: `lookup`, `acknowledge-compaction` e `practices-event`
 
@@ -4230,6 +4231,22 @@ O oráculo passou a dizer as claims de cada unit que se mantém, as units atribu
 | Diferencial, `^log/` | 981 verificações: 949 iguais, 32 desvios conhecidos, 0 diferentes |
 | Diferencial, tudo | 4 882 verificações: 4 640 iguais, 242 desvios declarados, 0 diferentes; gravadas de novo, menos as da fonte de uma unit, que precisam da árvore inteira e se comparam ao vivo |
 | `cargo test` | Os três desvios na CLI, mais o pedido de uma unit de equipa e o swarm pela autonomia |
+
+### Fatia 5k-ii-c: o veredicto de uma unit
+
+**O que existe.** Em `focus-log::review_verdict`, a metade de `handleReview` com `--verdict` para uma unit: o contexto da unit sem voltar a pedir a admissão (uma unit saltada depois do pedido ainda grava o veredicto, como no original), a admissão do resumo da unit, o snapshot das saídas da unit, o slot e o registo da unit, as findings lidas e juntas à lista da unit, e o campo `Unit` na linha. Numa stage por unit que escreve código, o veredicto prende-se à fonte da unit como o pedido: o manifesto tem de ser um (com a correção que o original pede), um pedido sem `Unit Source Fingerprint` é recusado até ser modernizado, uma fonte da unit ou um manifesto mudados recusam o veredicto com a política estrita, e com a política relaxada o veredicto cobre a fonte que o revisor recebeu. Com a fonte igual, o snapshot da unit fica escrito ao lado do registo.
+
+**Desvios deliberados.** O veredicto de uma unit deixou de o ser (`unit_verdict_not_ported` saiu de `DEVIATIONS` e o teste passou a verificar só o nome vazio, também com `--verdict`). Ficam os dois da 5k-ii-b: o nome vazio e a unit num swarm.
+
+**O que a mutação encontrou.** 30 mutantes sobre o código novo, mais os sobreviventes da 5k-ii-b, contra as verificações `log/review/*/unit*`. Com o veredicto de uma unit gravado com a fonte, fecharam-se a fonte mais nova revista ser do âmbito do pedido (duas units revistas, a fonte da mais antiga muda), a admissão que o veredicto não volta a pedir, e as findings de uma stage corrida sozinha. Ficam, documentados nos dois módulos: a fonte da unit mudada fora de uma revisão e o re-check reaberto (os recibos tornam o próprio veredicto stale, e a reabertura precisa da aprovação no checkpoint da unit, que é a fatia seguinte), o snapshot da unit escrito de novo com o mesmo nome, uma fonte ou um manifesto que deixam de se ler entre o pedido e o veredicto, e a unit dada à admissão do resumo.
+
+**Verificado.**
+
+| Verificação | Resultado |
+| --- | --- |
+| Diferencial, `log/review/*/unit*` | 67 verificações: 64 iguais, 3 desvios conhecidos, 0 diferentes; 23 novas do veredicto de uma unit (pronto e não pronto, sozinha, de outra unit, saídas mudadas, saltada depois do pedido, fonte da unit, mudada antes do veredicto com a política estrita e desligada, fora das claims, manifesto mudado, partido e apagado, fonte que muda depois do veredicto, com uma e duas units, checkpoints ligados e desligados) |
+| Diferencial, tudo | 4 904 verificações: 4 663 iguais, 241 desvios declarados, 0 diferentes; gravadas de novo, menos as da fonte de uma unit, que se comparam ao vivo |
+| `cargo test` | O teste do nome vazio, agora também com `--verdict` |
 
 ### O que M4 não levantou
 
