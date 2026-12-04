@@ -19,8 +19,8 @@
 //! person, one row in the ledger, and the write goes through.
 //!
 //! A stage that runs for each unit freezes unit by unit, off each unit's
-//! receipt and claim: with review rows in its ledger, a write to one of
-//! its documents is refused by name until units arrive.
+//! receipt ([`judge`]). Where a team owns the units, the receipts refuse a
+//! unit's review row by name, and so does the freeze.
 //!
 //! # What no check tells apart
 //!
@@ -29,10 +29,14 @@
 //! - The fingerprints of what the attempt read, handed to the refusal's
 //!   record: they enter only the signature of the series, which the
 //!   comparison settles by order.
+//! - At a stage that runs for each unit, a recovery of the stage's own
+//!   pending: a review of the whole stage at such a stage leaves none the
+//!   receipts mark as a recovery (`per_unit_stage_recovery`).
+//! - The unit handed to the summary's admission: no check owes a unit's
+//!   summary when its document is written.
 
 use std::time::SystemTime;
 
-use focus_audit::read::block_field;
 use focus_audit::time::iso_timestamp;
 use focus_graph::runtime::Stage;
 use focus_guards::Decision;
@@ -57,9 +61,6 @@ use crate::{Outcome, context, payload};
 use focus_workspace::env;
 
 const HOOK: &str = "review-freeze";
-
-/// The rows a review leaves in the ledger: a receipt the freeze would weigh.
-const REVIEW_ROWS: [&str; 2] = ["REVIEW_REQUESTED", "REVIEW_COMPLETED"];
 
 pub fn run(input: &str, layout: &Layout) -> Outcome {
     let parsed = payload::parse(input);
@@ -181,23 +182,9 @@ pub fn run(input: &str, layout: &Layout) -> Outcome {
         // The receipt scan runs once, for a stage a target is an output of.
         let mut receipts: Option<Receipts> = None;
         for file in &targets {
-            if reviewed_artifact_unit(stage, file, &repos).is_none() {
+            let Some(target_unit) = reviewed_artifact_unit(stage, file, &repos) else {
                 continue;
-            }
-            if stage::has_unit_marker(stage) {
-                // Not ported: a stage that runs for each unit freezes unit
-                // by unit, off each unit's receipt and claim.
-                if wf.events().iter().any(|event| {
-                    REVIEW_ROWS.contains(&event.event.as_str())
-                        && block_field(&event.block, "Stage") == Some(stage.slug.as_str())
-                }) {
-                    return refused(&EngineError::new(format!(
-                        "\"{file}\" is an output document of \"{}\", which runs for each unit and whose ledger holds review rows: which unit's review still covers it is read off the units' rows and claims, and Focus does not read those yet. Record the review's outcome at the gate, or write elsewhere.",
-                        stage.slug
-                    )));
-                }
-                continue;
-            }
+            };
             if receipts.is_none() {
                 let class = resolve_review_class(&wf, stage, &content);
                 match review_receipts::fresh(
@@ -220,15 +207,11 @@ pub fn run(input: &str, layout: &Layout) -> Outcome {
             let Some(read) = receipts.as_ref() else {
                 continue;
             };
-            // `judgeFreeze`: a terminal verdict covers the document, and so
-            // does a recovery review still pending: the reviewer writes
-            // beside the document, never in it.
-            if read.stage_pending.is_some_and(|pending| pending.recovery)
-                || read.stage_verdict.is_some()
-            {
+            if let Some(unit) = judge(stage, target_unit.as_deref(), read) {
                 frozen = Some(Frozen {
                     stage,
                     target: file.clone(),
+                    unit,
                     receipts: read.clone(),
                 });
                 break 'stages;
@@ -239,6 +222,7 @@ pub fn run(input: &str, layout: &Layout) -> Outcome {
         return Outcome::exit(0);
     };
     let slug = frozen.stage.slug.as_str();
+    let unit = frozen.unit.as_deref();
 
     // The fence stands aside when it is lowered for this piece of work, by
     // the Guard Policy's word or by the person's own switch. The receipt
@@ -277,11 +261,14 @@ pub fn run(input: &str, layout: &Layout) -> Outcome {
         .audit_file(&wf.selector(), &wf.invoker)
         .is_ok_and(|shard| shard.exists())
     {
-        let fields = [
+        let mut fields = vec![
             ("Tool", tool.clone()),
             ("Target", frozen.target.clone()),
             ("Stage", slug.to_owned()),
         ];
+        if let Some(unit) = unit {
+            fields.push(("Unit", unit.to_owned()));
+        }
         if let Err(err) = append(&wf, "REVIEW_FREEZE_BLOCKED", &fields)
             && let Some(outcome) = dropped(layout, selection, HOOK, &err)
         {
@@ -298,7 +285,7 @@ pub fn run(input: &str, layout: &Layout) -> Outcome {
             workflow: None,
             state: Some(&content),
             scope: None,
-            unit: None,
+            unit,
         },
     ) {
         Ok(Evidence::Ok { .. }) => Coverage::Current,
@@ -312,6 +299,7 @@ pub fn run(input: &str, layout: &Layout) -> Outcome {
         &content,
         frozen.stage,
         guard_attempt::Options {
+            unit,
             receipts: Some(frozen.receipts.clone()),
             summary_coverage: Some(coverage),
             ..Default::default()
@@ -330,7 +318,7 @@ pub fn run(input: &str, layout: &Layout) -> Outcome {
             code: "REVIEW_FREEZE_ACTIVE",
             blocked_action: &blocked_action,
             stage: slug,
-            unit: None,
+            unit,
             project_dir: Some(&project_dir),
             state: &content,
             invariant: "A terminal review continues to cover the bytes it certified.",
@@ -368,9 +356,13 @@ pub fn run(input: &str, layout: &Layout) -> Outcome {
             frozen.target
         )));
     };
+    let scope = match unit {
+        Some(unit) => format!("stage \"{slug}\" unit \"{unit}\""),
+        None => format!("stage \"{slug}\""),
+    };
     let refusal = guard_refusal::Refusal {
         user_message: format!(
-            "review-freeze: \"{}\" is this stage's output document for stage \"{slug}\", and its latest review is final. Writing it now would make that review no longer cover the document. If this is a reviewer suggestion, quote it at the gate instead of applying it. {guidance}",
+            "review-freeze: \"{}\" is this stage's output document for {scope}, and its latest review is final. Writing it now would make that review no longer cover the document. If this is a reviewer suggestion, quote it at the gate instead of applying it. {guidance}",
             frozen.target
         ),
         ..evaluated
@@ -390,5 +382,45 @@ pub fn run(input: &str, layout: &Layout) -> Outcome {
 struct Frozen<'a> {
     stage: &'a Stage,
     target: String,
+    /// The unit whose review it would void, when it is one unit's.
+    unit: Option<String>,
     receipts: Receipts,
+}
+
+/// `judgeFreeze`: whether a write to one of `stage`'s documents (of
+/// `target_unit`, when it is one unit's) is held, and for which unit. A
+/// terminal verdict covers the document, and so does a recovery review
+/// still pending: the reviewer writes beside the document, never in it.
+///
+/// A stage that runs for each unit freezes unit by unit: a unit's document
+/// is held by that unit's receipt; a document of the stage's own is held
+/// by any recovery pending, and by any unit's terminal verdict, since the
+/// engine clears every unit's receipt for a write it cannot place.
+fn judge(stage: &Stage, target_unit: Option<&str>, receipts: &Receipts) -> Option<Option<String>> {
+    let recovering = |pending: &review_receipts::Pending| pending.recovery;
+    if !stage::has_unit_marker(stage) {
+        return (receipts.stage_pending.as_ref().is_some_and(recovering)
+            || receipts.stage_verdict.is_some())
+        .then_some(None);
+    }
+    if let Some(unit) = target_unit {
+        return (receipts.unit_pending.get(unit).is_some_and(recovering)
+            || receipts.unit_verdicts.has(unit))
+        .then(|| Some(unit.to_owned()));
+    }
+    if receipts.stage_pending.as_ref().is_some_and(recovering) {
+        return Some(None);
+    }
+    if let Some((unit, _)) = receipts
+        .unit_pending
+        .iter()
+        .find(|(_, pending)| pending.recovery)
+    {
+        return Some(Some(unit.to_owned()));
+    }
+    receipts
+        .unit_verdicts
+        .iter()
+        .find(|(_, verdict)| *verdict == "READY" || *verdict == "NOT-READY")
+        .map(|(unit, _)| Some(unit.to_owned()))
 }

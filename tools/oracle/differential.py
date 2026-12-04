@@ -5104,12 +5104,39 @@ def hook_checks():
     dispatch = lambda unit="U01", exempt=(), reviewer=REVIEWER, stage="nfr-design": {f"{engine}/reviewer-dispatch.json": json.dumps({"reviewer": reviewer, "stage": stage, "unit": unit, "exempt": list(exempt)})}
     ideation = ["intent-capture", "market-research", "feasibility", "scope-definition", "team-formation", "rough-mockups"]
     construction = at_stage(CREATED_STATE, "nfr-design", done=ideation + ["approval-handoff", "practices-discovery", "requirements-analysis", "user-stories", "refined-mockups", "domain-design", "units-generation", "contract-design", "delivery-planning", "functional-design", "nfr-requirements"], phase="CONSTRUCTION")
-    # (The freeze at a stage that runs for each unit: with no review row nothing is frozen in either engine; with
-    # one, upstream weighs each unit and Focus refuses by name.)
+    # (The freeze at a stage that runs for each unit: with no review row nothing is frozen; a request alone freezes
+    # nothing either.)
     unit_doc = f"{CREATED_DIR}/construction/api/nfr-design/performance-design.md"
     unit_asked = block("REVIEW_REQUESTED", T(2), "**Stage**: nfr-design", "**Unit**: api", "**Reviewer**: aidlc-architecture-reviewer-agent", "**Iteration**: 1")
     check_("review-freeze/per_unit_no_review_rows", {**created(construction), **binding()}, [freeze(path=unit_doc)])
     check_("review-freeze/per_unit_review_rows", {**created(construction, CREATED_AUDIT + unit_asked), **binding()}, [freeze(path=unit_doc)])
+    # (Unit by unit: a unit's document is held by that unit's verdict or its recovery pending, never by another's.)
+    fu_state = UNDER_POLICY(at_stage(REVIEWED(CREATED_STATE, "adversarial"), "functional-design", done=["intent-capture"], phase="CONSTRUCTION"), "strict (set by you)")
+    fu_doc = lambda unit, name="entities": f"{CREATED_DIR}/construction/{unit}/functional-design/{name}{'.json' if name == 'traceability' else '.md'}"
+    fu_files = {fu_doc(unit, name): f"# {name} of {unit}\n" for unit in ("auth", "api") for name in ("entities", "rules", "functional-spec", "traceability")}
+    fu_tree = lambda state=fu_state: {**created(state, **fu_files), **binding(), f"{CREATED_DIR}/inception/units-generation/unit-of-work-dependency.md": A_UNITS}
+    fu_ask = lambda n, unit="auth", *more: ["@log", "review", "--stage", "functional-design", "--reviewer", REVIEWER, "--unit", unit, "--iteration", str(n), *more]
+    fu_text = lambda verdict="READY", n=1: (f"**Verdict:** {verdict}\n**Reviewer:** {REVIEWER}\n**Iteration:** {n}\n\n### Findings\n\n"
+                                            "| ID | Severity | Location | Finding | Required action | Status |\n|---|---|---|---|---|---|\n"
+                                            + ("| R-01 | Major | entities.md > Entities | It names no owner | Name the owner | New |\n" if verdict == "NOT-READY" else ""))
+    fu_reviewed = lambda verdict="READY": [fu_ask(1), ["@write", "{REVIEW}", fu_text(verdict)], fu_ask(1, "auth", "--verdict", verdict)]
+    check_("review-freeze/per_unit_frozen", fu_tree(), [*fu_reviewed(), freeze(path=fu_doc("auth")), freeze("Edit", path=fu_doc("auth", "rules")), freeze(path=fu_doc("api"))])
+    check_("review-freeze/per_unit_frozen_not_ready", fu_tree(), [*fu_reviewed("NOT-READY"), freeze(path=fu_doc("auth"))])
+    # (A path that names no one unit is the stage's: any unit's verdict or recovery holds it, the engine clearing
+    # every unit's receipt for it.)
+    fu_vague = f"{CREATED_DIR}/construction/x/auth/functional-design/entities.md"
+    check_("review-freeze/per_unit_no_one_unit", fu_tree(), [*fu_reviewed(), freeze(path=fu_vague), freeze(path=f"{CREATED_DIR}/functional-design/entities.md")])
+    check_("review-freeze/per_unit_no_one_unit_recovery", fu_tree(), [*fu_reviewed(), ["@write", fu_doc("auth"), "# entities, changed\n"], fu_ask(2), freeze(path=fu_vague)])
+    check_("review-freeze/per_unit_no_one_unit_requested", fu_tree(), [fu_ask(1), freeze(path=fu_vague)])
+    fu_stage_ask = lambda n, *more: ["@log", "review", "--stage", "functional-design", "--reviewer", REVIEWER, "--iteration", str(n), *more]
+    check_("review-freeze/per_unit_stage_recovery", {**fu_tree(), **{fu_doc("web", name): f"# {name} of web\n" for name in ("entities", "rules", "functional-spec", "traceability")}}, [fu_stage_ask(1), ["@write", "{REVIEW}", fu_text()], fu_stage_ask(1, "--verdict", "READY"),
+                                                               ["@write", fu_doc("auth"), "# entities, changed\n"], fu_stage_ask(2), freeze(path=fu_vague), freeze(path=fu_doc("api"))])
+    check_("review-freeze/per_unit_requested", fu_tree(), [fu_ask(1), freeze(path=fu_doc("auth"))])
+    check_("review-freeze/per_unit_recovery_pending", fu_tree(), [*fu_reviewed(), ["@write", fu_doc("auth"), "# entities, changed\n"], fu_ask(2), freeze(path=fu_doc("auth")),
+                                                                  freeze(path=fu_doc("api"))])
+    check_("review-freeze/per_unit_stands_aside", fu_tree(fu_state.replace("strict (set by you)", "relaxed (set by you)")), [*fu_reviewed(), freeze(path=fu_doc("auth"))])
+    check_("review-freeze/per_unit_of_a_team", fu_tree(), [*fu_reviewed(), ["@edit", f"{CREATED_DIR}/aidlc-state.md", "- **Guard Policy**", "- **Unit Ownership**: team\n- **Guard Policy**"],
+                                                         freeze(path=fu_doc("auth"))])
     reviewing = {**created(construction), **binding(), **dispatch()}
     scope = lambda tool="Read", agent=REVIEWER, **input: ["reviewer-scope", payload(hook_event_name="PreToolUse", tool_name=tool, tool_input={k: (v.replace("{D}", "{P}/" + CREATED_DIR) if isinstance(v, str) else v) for k, v in input.items()}, **({"agent_type": agent} if agent is not None else {}))]
     check_("reviewer-scope/own_unit", reviewing, [scope(file_path="{D}/construction/U01/nfr-design/security-design.md"), scope("Grep", pattern="x", path="{D}/construction/U01"), scope("Bash", command="cat {D}/construction/U01/design.md")])
@@ -5529,11 +5556,9 @@ DEVIATIONS.update({
         "a record of a later slice beside the turn's own: the lines queued for the person, this chat's plan "
         "approval challenge, a protected question any chat asked (4e); upstream carries or answers it and goes on; "
         "focus refuses the turn by name while it is there",
-    "hook/review-freeze/per_unit_review_rows":
-        "a write to a unit's output document at a stage that runs for each unit, whose ledger holds a review row: "
-        "upstream freezes unit by unit, off each unit's receipt and claim (the units, a later slice of M5), and "
-        "passes the write when no unit's review covers it; focus refuses the write by name (exit 1). A stage "
-        "reviewed as one is weighed by both",
+    "hook/review-freeze/per_unit_of_a_team":
+        "a unit's document held by the unit's review where a team owns the units: upstream refuses the write with "
+        "the way on of the unit's team gate; focus runs no team's units and refuses the write by name (exit 1)",
     "hook/session-start/root_blocks_unconfigured":
         "a distribution tree config never ran in: upstream adds the engine's part of the team's root files "
         "(.gitignore) at session start and tells the chat its include was re-pointed; focus refuses by name until "
