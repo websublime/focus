@@ -2747,11 +2747,6 @@ DEVIATIONS.update({
     r"review-brief/(context|review)/decided_a_list_for_a_text":
         "the same row read by the tool that shows a stage's findings to its next reviewer: upstream reads the list "
         "as text and shows the finding as decided; focus refuses to show a list it could not read whole",
-    "review-brief/review/stale_recovery_of_a_unit_bound_to_its_source":
-        "a recovery review of a unit names the source it was bound to, and the brief says which of its files "
-        "changed by reading the unit's source snapshots: focus refuses the brief by name until it reads units "
-        "(M5, slice 5); here the rows are written by hand on a stage reviewed as one, and upstream finds no "
-        "snapshot and says nothing of them",
     "review-brief/review/unit_of_a_stage_that_runs_for_each":
         "the brief of one unit of a stage that runs for each unit depends on whether the approval ahead is the "
         "unit's own (its team's gate, or its Construction checkpoint): upstream reads that off the units' gates; "
@@ -7188,6 +7183,32 @@ def log_checks():
         check_(f"review/verdict/unit_source_two_units_then_the_older_moved{label}", coded(state, **manifest_of("api", "src/web/"), **code_outputs("api")),
                [*two_reviewed, ["@write", "src/auth/new.ts", "x\n"], code_asks(2), code_asks(3), code_asks(2, "api")])
         UNRECORDED.add(f"log/review/verdict/unit_source_two_units_then_the_older_moved{label}")
+    # (A unit's recovery is bound to the source it was requested against: the stage's brief shown because the
+    # receipt went stale says which of the unit's files changed between the two, and the unit's manifest when it did.)
+    stale_brief = lambda why="stale": ["@review-brief", "review", "--stage", "code-generation", "--why", why]
+    reviewed_auth = [code_asks(1), writes(unit_review()), code_says(1)]
+    briefed_rest = ("_then_moved_briefed", "_then_moved_briefed_fenced", "_then_moved_briefed_after_its_verdict", "_then_manifest_changed_briefed", "_then_manifest_rewritten_briefed",
+                    "_then_unclaimed_moved_briefed", "_two_units_then_moved_briefed", "_then_moved_twice_briefed")
+    check_("review/verdict/unit_source_then_moved_briefed", coded(),
+           [*reviewed_auth, ["@write", "src/auth/new.ts", "x\n"], ["@write", "src/auth/login.ts", "export const login = 9;\n"], ["@remove", "src/auth/lib/hash.ts"], code_asks(2),
+            stale_brief(), stale_brief("revision")])
+    check_("review/verdict/unit_source_then_moved_briefed_fenced", coded(strict_coding),
+           [*reviewed_auth, ["@write", "src/auth/login.ts", "export const login = 9;\n"], code_asks(2), stale_brief()])
+    check_("review/verdict/unit_source_then_moved_briefed_after_its_verdict", coded(),
+           [*reviewed_auth, ["@write", "src/auth/new.ts", "x\n"], code_asks(2), writes(unit_review(n=2)), code_says(2), stale_brief()])
+    check_("review/verdict/unit_source_then_manifest_changed_briefed", coded(),
+           [*reviewed_auth, ["@write", manifest_file, json.dumps({"stage": "code-generation", "unit": "auth", "version": 1, "writes": [{"path": "src/"}]})], code_asks(2), stale_brief()])
+    check_("review/verdict/unit_source_then_manifest_rewritten_briefed", coded(),
+           [*reviewed_auth, ["@write", manifest_file, json.dumps({"stage": "code-generation", "unit": "auth", "version": 1, "writes": [{"path": "src/auth/"}]}, indent=2)], code_asks(2),
+            stale_brief()])
+    check_("review/verdict/unit_source_then_unclaimed_moved_briefed", coded(),
+           [*reviewed_auth, ["@write", "src/web/new.ts", "x\n"], code_asks(2), stale_brief()])
+    check_("review/verdict/unit_source_two_units_then_moved_briefed", coded(**manifest_of("api", "src/web/"), **code_outputs("api")),
+           [*two_reviewed, ["@write", "src/web/new.ts", "x\n"], ["@write", "src/auth/new.ts", "x\n"], code_asks(2), code_asks(2, "api"), stale_brief()])
+    check_("review/verdict/unit_source_then_moved_twice_briefed", coded(),
+           [*reviewed_auth, ["@write", "src/auth/new.ts", "x\n"], code_asks(2), writes(unit_review(n=2)), code_says(2), ["@write", "src/auth/other.ts", "x\n"], code_asks(3),
+            stale_brief()])
+    UNRECORDED.update(f"log/review/verdict/unit_source{rest}" for rest in briefed_rest)
     UNRECORDED.update(f"log/review/verdict/unit_source{rest}" for rest in (
         "", "_moved", "_moved_accepted", "_unclaimed_moved", "_manifest_changed", "_manifest_broken", "_manifest_gone", "_single", "_then_moved", "_then_moved_fenced",
         "_then_moved_unchecked", "_then_unclaimed_moved", "_two_units_then_moved"))
