@@ -555,7 +555,7 @@ pub fn memory_strict_holds_guard_policy(wf: &Workflow, state: &str) -> bool {
 /// `personMayApproveOverUnfinishedReview`: off, relaxed and a strict set
 /// for this piece of work let the person approve over a review that did not
 /// finish; a strict the team keeps in memory does not.
-fn person_may_approve_over_unfinished_review(wf: &Workflow, state: &str) -> bool {
+pub(crate) fn person_may_approve_over_unfinished_review(wf: &Workflow, state: &str) -> bool {
     !memory_strict_holds_guard_policy(wf, state)
 }
 

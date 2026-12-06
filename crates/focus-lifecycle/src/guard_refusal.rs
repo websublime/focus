@@ -376,7 +376,7 @@ fn lifecycle_state(state: &str, slug: &str) -> CheckboxState {
 
 /// `unitMajorConstructionStageSlugs`: the per-unit Construction stages the
 /// plan runs, in graph order, the skipped ones left out.
-fn unit_major_stage_slugs<'a>(
+pub(crate) fn unit_major_stage_slugs<'a>(
     wf: &'a Workflow,
     scope: &str,
     state: &str,

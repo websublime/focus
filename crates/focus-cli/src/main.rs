@@ -11,6 +11,7 @@
 
 mod args;
 mod audit;
+mod bolt;
 mod graph;
 mod hook;
 mod jump;
@@ -57,6 +58,7 @@ Commands:
   engine state park            Stop the work where it is; unpark takes it up again
   engine jump resolve          Where a jump would land
   engine jump execute          Move the work to another stage
+  engine bolt checkpoint       What a unit's Construction checkpoint stands at
   engine review-brief context  Print the findings a stage's reviews stand at
   engine review-brief review   Print what the person reads at a stage's gate, and keep it
   engine utility detect        Scan the workspace: project type, languages, build system
@@ -113,6 +115,7 @@ fn main() -> ExitCode {
             Some("graph") => graph::run(&mut args),
             Some("audit") => audit::run(&mut args),
             Some("hook") => hook::run(&mut args),
+            Some("bolt") => bolt::run(&mut args),
             Some("jump") => jump::run(&mut args),
             Some("log") => log::run(&mut args),
             Some("review-brief") => review_brief::run(&mut args),
@@ -120,11 +123,11 @@ fn main() -> ExitCode {
             Some("state") => state::run(&mut args),
             Some("utility") => utility::run(&mut args),
             Some(other) => Err(format!(
-                "Unknown engine command: {other}. Valid: audit, graph, hook, jump, log, review-brief, runtime, state, utility"
+                "Unknown engine command: {other}. Valid: audit, bolt, graph, hook, jump, log, review-brief, runtime, state, utility"
             )
             .into()),
             None => Err(
-                "Usage: focus engine <command>. Valid: audit, graph, hook, jump, log, review-brief, runtime, state, utility"
+                "Usage: focus engine <command>. Valid: audit, bolt, graph, hook, jump, log, review-brief, runtime, state, utility"
                     .into(),
             ),
         },

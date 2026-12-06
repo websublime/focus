@@ -189,6 +189,14 @@ SHAPES = {
         "two engines keep the same brief under different digests. A digest that is the tree's own (the hash of "
         "the file kept under it) is compared as <brief-1>, <brief-2>, in the order of the briefs' texts, wherever "
         "it is written: the file's name, the record of the latest, the gate's row. The texts are compared",
+    "checkpoint-fingerprint":
+        "a unit's Construction checkpoint is named by a fingerprint over its evidence, which names the record by "
+        "its path from the project, and that path carries the workspace directory's name (aidlc/ there, focus/ "
+        "here): the two engines fingerprint the same evidence differently. Upstream's tool is run with a preload "
+        "(tools/oracle/preimage.ts) that writes down the text it hashes, and the workflow row whose hash that text "
+        "holds; the text is put in Focus's names, its workflow hash taken again over that row in Focus's names, "
+        "and the result hashed: upstream's fingerprint is compared as that one, wherever it is written. So the "
+        "evidence itself is compared, through its hash",
     "summary-authorization":
         "a summary's authorization id is a hash over the attempt, the stage, the workflow, the questions file's "
         "name, what was confirmed and the choice, and the name carries the workspace directory's (aidlc/ there, "
@@ -1484,6 +1492,8 @@ def normalise_audit(text, tree, engine):
     text = re.sub(r"(cannot read source-manifest\.json \()(?:ENOENT: no such file or directory, open '[^'\n]*'|source-manifest\.json could not be opened: [^\n]*?\(No such file or directory \(os error 2\)\))(\))",
                   r"\1<runtime>\2", text)
     text = re.sub(r"(source-manifest\.json is not valid JSON \()[^\n]*?(\)\)\. )", r"\1<runtime>\2", text)
+    # (And where a checkpoint's status lists it among the reasons, as a JSON string.)
+    text = re.sub(r'(source-manifest\.json is not valid JSON \()(?:[^"\\\n]|\\.)*?(\)")', r"\1<runtime>\2", text)
     # The Command field of an error row carries the arguments the differential adds for Focus.
     text = text.replace(" --harness claude\n", "\n")
     text = STAMP.sub(lambda found: "<now>" if found.group(0) >= STARTED else found.group(0), text)
@@ -1907,6 +1917,31 @@ def audit_pair(name, files, links=(), hard_links=()):
 HOST_MARKS = ("CLAUDECODE", "CLAUDE_CODE_", "CODEX_", "CURSOR_", "KIRO_", "OPENCODE", "COPILOT_", "VSCODE_")
 
 
+# Loaded before upstream's tools: it writes down what a checkpoint's fingerprint hashes (SHAPES: checkpoint-fingerprint).
+PRELOAD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "preimage.ts")
+
+
+def checkpoint_fingerprints(tree):
+    """Each Construction checkpoint fingerprint upstream computed in `tree`, mapped to the one Focus computes over
+    the same evidence in its own names (SHAPES: checkpoint-fingerprint)."""
+    sha = lambda text: "sha256:" + hashlib.sha256(text.encode("utf-8")).hexdigest()
+    try:
+        with open(tree.root + ".preimages", encoding="utf-8") as handle:
+            lines = [json.loads(line) for line in handle if line.strip()]
+    except FileNotFoundError:
+        return {}
+    blocks = {sha(line["block"]): sha(to_focus(line["block"])) for line in lines if "block" in line}
+    ours = {}
+    for line in lines:
+        text = line.get("preimage")
+        if text is None:
+            continue
+        workflow = json.loads(text).get("workflow")
+        mapped = text.replace(workflow, blocks[workflow]) if workflow in blocks else text
+        ours[sha(text)] = sha(to_focus(mapped))
+    return ours
+
+
 def run_audit(engine, tree, args, env, tool="audit"):
     full = dict(os.environ)
     for key in list(full):
@@ -1935,7 +1970,8 @@ def run_audit(engine, tree, args, env, tool="audit"):
         else:
             # The runtime tool reads the stage graph beside it, so it is run from the tree's own installation.
             script = AUDIT_TOOL if tool == "audit" else tree.path(f".claude/tools/aidlc-{tool}.ts")
-            command = [BUN, script, *args, *where]
+            command = [BUN, "--preload", PRELOAD, script, *args, *where]
+            full["ORACLE_PREIMAGE_LOG"] = tree.root + ".preimages"
     else:
         full.update({f"FOCUS_{k}": to_focus(v) for k, v in (env or {}).items()})
         command = [FOCUS, "engine", tool, *map(to_focus, args), *where, "--harness", "claude"]
@@ -2154,12 +2190,14 @@ def compare_audit(name, trees, steps, env, tool="audit"):
     ts, rs = trees
     outcome, shaped, shaped_ask, shaped_basis = {}, False, False, False
     shaped_authorization = False
-    shaped_review = shaped_brief = False
+    shaped_review = shaped_brief = shaped_checkpoint = False
     shaped_offsets = shaped_thrown = shaped_pair = False
     started_from = None
     # (A link no recording carries, whether the tree starts with it or a step makes it.)
     linked = has_links(ts.root) or any(step[:1] in (["@link"], ["@name"]) for step in steps)
-    if RECORD and not linked and name not in UNRECORDED and not name.startswith("fuzz/"):
+    # (A unit's checkpoint is read over the whole source and fingerprinted through the pre-image upstream wrote
+    # down: compared live.)
+    if RECORD and not linked and name not in UNRECORDED and not name.startswith(("fuzz/", "log/checkpoint/")):
         # An audit check starts from nothing but its files; a runtime check from an installed project, kept whole
         # where the verb reads the whole project (the utility's scan, and the source a baseline lists).
         started_from = workspace_files(ts, "") if tool == "audit" else overlay(ts, hidden=True, everything=tool in WHOLE_PROJECT)
@@ -2169,15 +2207,21 @@ def compare_audit(name, trees, steps, env, tool="audit"):
         say = to_focus if engine == "ts" else (lambda text: text)
         before = workspace_files(tree)
         tree.source_before = source_hashes(tree)
+        if os.path.exists(tree.root + ".preimages"):
+            os.remove(tree.root + ".preimages")
         exits, outs, errs = [], [], []
         last_review = ""
+        # `{FINGERPRINT}` in a step is the checkpoint fingerprint the engine last said, as a hand copies it into a
+        # row or a proof: each engine's own, which the comparison then settles (SHAPES: checkpoint-fingerprint).
+        last_fingerprint = ""
         for args in steps:
+            args = [arg.replace("{FINGERPRINT}", last_fingerprint) for arg in args]
             # A step that writes, changes, removes or links a file, as an agent would between two commands: `@write
             # <path> <text>`, `@edit <path> <old> <new>`, `@remove <path>`, `@link <path> <target>` and `@name <path>
             # <second>`. The path is from the project; in it `{REVIEW}` is the review file the last command named (the
             # one a request said to write, or the one a verdict said the reviewer writes), and `{REVIEW_DIR}` that
             # file's folder. A command's arguments may name the two as well.
-            if args[:1] in (["@write"], ["@remove"], ["@edit"], ["@link"], ["@name"]):
+            if args[:1] in (["@write"], ["@remove"], ["@edit"], ["@append"], ["@link"], ["@name"]):
                 rel = to_focus(args[1]) if tree.mapped else args[1]
                 # (No request said where the review goes: there is nowhere to write it.)
                 nowhere = "{REVIEW" in rel and not last_review
@@ -2198,6 +2242,10 @@ def compare_audit(name, trees, steps, env, tool="audit"):
                     second = to_focus(args[2]) if tree.mapped else args[2]
                     second = second.replace("{REVIEW_DIR}", os.path.dirname(last_review))
                     os.link(os.path.join(tree.root, rel), os.path.join(tree.root, second))
+                elif args[0] == "@append":
+                    # `@append <path> <text>`: `text` goes at the end of the file, as a hand adds a row to a ledger.
+                    with open(os.path.join(tree.root, rel), "a", encoding="utf-8", newline="") as handle:
+                        handle.write(to_focus(args[2]) if tree.mapped else args[2])
                 elif args[0] == "@edit":
                     # `@edit <path> <old> <new>`: the first `old` in the file becomes `new`.
                     old, new = ((to_focus(arg) if tree.mapped else arg) for arg in args[2:4])
@@ -2227,6 +2275,9 @@ def compare_audit(name, trees, steps, env, tool="audit"):
                     err = json.dumps({"error": sentence}, ensure_ascii=False, separators=(",", ":")) + "\n"
                     shaped = True
             exits.append(str(code))
+            said_fingerprint = re.search(r'"fingerprint":"(sha256:[0-9a-f]{64})"', out)
+            if said_fingerprint:
+                last_fingerprint = said_fingerprint.group(1)
             try:
                 last_review = json.loads(out).get("reviewFile", last_review)
             except (ValueError, AttributeError):
@@ -2272,6 +2323,17 @@ def compare_audit(name, trees, steps, env, tool="audit"):
         # A summary's authorization id is taken over the questions file's name, which carries the workspace
         # directory's (SHAPES: summary-authorization).
         # A review's request id is random and its attempt's name carries the tree's path (SHAPES: review-ids).
+        # A checkpoint's fingerprint hashes the record's path, which carries the workspace directory's name
+        # (SHAPES: checkpoint-fingerprint).
+        if engine == "ts":
+            ours = checkpoint_fingerprints(tree)
+            for key in list(outcome[engine]):
+                text, named = outcome[engine].pop(key), key
+                for theirs, mine in ours.items():
+                    if theirs in text or theirs in named:
+                        shaped_checkpoint = True
+                    text, named = text.replace(theirs, mine), named.replace(theirs, mine)
+                outcome[engine][named] = text
         settled = settle_review_ids(tree, outcome[engine])
         shaped_review |= settled and engine == "ts"
         # A kept brief is named by the digest of a text that names the workspace directory (SHAPES: brief-digest).
@@ -2317,6 +2379,9 @@ def compare_audit(name, trees, steps, env, tool="audit"):
         if shaped_review:
             shapes["review-ids"] += 1
             detail += "  (review ids settled)"
+        if shaped_checkpoint:
+            shapes["checkpoint-fingerprint"] += 1
+            detail += "  (checkpoint fingerprints recomputed)"
         if shaped_brief:
             shapes["brief-digest"] += 1
             detail += "  (brief digests settled)"
@@ -2807,6 +2872,17 @@ DEVIATIONS.update({
     r"log/decision/batch_file_not_ported":
         "the Plan Approval questions of several units of work at once: upstream refuses the batch on its own "
         "shape or records it; focus refuses the flag by name, since it runs no Plan Approval yet",
+    r"log/checkpoint/action_(ask|verify|approve|reject)_not_ported":
+        "a unit's Construction checkpoint asked of, verified, approved or rejected: upstream runs the action "
+        "(asks the person, runs the verification command and writes its proof, records the gate); focus reads "
+        "the checkpoint's status only and refuses each other action by name until it is ported (5k-iii)",
+    r"log/checkpoint/verbs_not_ported":
+        "a bolt started, completed, failed or aborted, its autonomy set, a swarm checkpoint, an event dispatched, "
+        "a merge held or released: upstream runs the verb; focus runs `bolt checkpoint` only and refuses every "
+        "other verb by name",
+    r"log/checkpoint/status_of_a_team":
+        "a unit's checkpoint in a project whose units a team owns: upstream reads the rows of the unit's current "
+        "claim; focus reads no team claims, so it refuses the unit by name, as it refuses a team's units everywhere",
     r"log/(decision|answer|review/request)/unit_of_a_team":
         "a question or an answer about one unit in a project whose units a team owns: upstream checks the unit "
         "against the scope stamp of the checkout that claimed it (none here, so it records the row as any other); "
@@ -7209,6 +7285,143 @@ def log_checks():
            [*reviewed_auth, ["@write", "src/auth/new.ts", "x\n"], code_asks(2), writes(unit_review(n=2)), code_says(2), ["@write", "src/auth/other.ts", "x\n"], code_asks(3),
             stale_brief()])
     UNRECORDED.update(f"log/review/verdict/unit_source{rest}" for rest in briefed_rest)
+    # --- A unit's Construction checkpoint, as `bolt checkpoint` reads it ------------------------------------------
+    ck = lambda unit="auth", *more: ["@bolt", "checkpoint", "--unit", unit, *more]
+    check_("checkpoint/status_reviewed", coded(), [*reviewed_auth, ck()])
+    unchecked_coding = coding.replace("- **Construction Checkpoints**: enabled", "- **Construction Checkpoints**: disabled")
+    check_("checkpoint/status_not_reviewed", coded(), [ck(), ck("api"), ck("web")])
+    check_("checkpoint/status_two_reviewed", coded(**manifest_of("api", "src/web/"), **code_outputs("api")), [*two_reviewed, ck(), ck("api"), ck("web")])
+    check_("checkpoint/status_skeleton", coded(), [*reviewed_auth, ck("auth", "--kind", "skeleton"), ck("api", "--kind", "skeleton")])
+    check_("checkpoint/status_unchecked", coded(unchecked_coding), [*reviewed_auth, ck()])
+    check_("checkpoint/status_fenced", coded(strict_coding), [*reviewed_auth, ck()])
+    check_("checkpoint/status_not_ready", coded(), [code_asks(1), writes(unit_review("NOT-READY", rows=UNIT_ROW)), code_says(1, "NOT-READY"), ck()])
+    check_("checkpoint/status_review_pending", coded(), [code_asks(1), ck(), writes(unit_review()), ck()])
+    check_("checkpoint/status_then_moved", coded(), [*reviewed_auth, ["@write", "src/auth/new.ts", "x\n"], ck(), code_asks(2), ck()])
+    check_("checkpoint/status_then_unclaimed_moved", coded(), [*reviewed_auth, ["@write", "src/web/new.ts", "x\n"], ck()])
+    check_("checkpoint/status_then_manifest_changed", coded(), [*reviewed_auth, ["@write", manifest_file, "{"], ck()])
+    check_("checkpoint/status_then_outputs_changed", coded(),
+           [*reviewed_auth, ["@write", f"{CREATED_DIR}/construction/auth/functional-design/rules.md", "# rules, changed\n"], ck()])
+    check_("checkpoint/status_units", coded(), [ck(name) for name in ("billing", "a/b", "..", " auth ", "Auth", "-a", "")])
+    check_("checkpoint/status_no_plan", designed(state=coding, units=None, **code_outputs(), **manifest_of("auth", "src/auth/"), **source), [ck()])
+    check_("checkpoint/status_of_a_team", coded(coding + "- **Unit Ownership**: team\n"), [ck()])
+    # (Rows a hand wrote: a verification, its proof, the person's approval, the question asked; none of them of the
+    # evidence the unit has now, so none verifies or approves it, but each is read.)
+    ck_floor = f"**Run floor**: WORKFLOW_STARTED:{T(0)}#1"
+    SHA = "c" * 64
+    ck_stages = "**Stages**: functional-design, nfr-requirements, nfr-design, infrastructure-design, code-generation"
+    verified_row = lambda minute=40, *more: block("CHECKPOINT_VERIFICATION_RECORDED", T(minute), "**Unit**: auth", "**Kind**: unit", "**Verification Id**: v-1",
+                                                 "**Fingerprint**: sha256:" + "d" * 64, f"**Command SHA-256**: {SHA}", "**Verified**: true", "**Exit Code**: 0",
+                                                 "**Stage**: code-generation", ck_floor, *more)
+    approved_row = lambda minute=41, event="GATE_APPROVED", *more: block(event, T(minute), "**Stage**: code-generation", ck_stages, "**Unit**: auth", "**Gate Scope**: unit-end",
+                                                                          "**Checkpoint**: construction-unit", "**Fingerprint**: sha256:" + "d" * 64,
+                                                                          f"**Verification Command SHA-256**: {SHA}", ck_floor, "**User Input**: Approve", *more)
+    asked_row = lambda minute=39, *more: block("DECISION_RECORDED", T(minute), "**Checkpoint**: Construction Unit Approval", "**Unit**: auth", "**Kind**: unit",
+                                              "**Fingerprint**: sha256:" + "d" * 64, *more)
+    proof = lambda **more: json.dumps({"version": 4, "id": "v-1", "kind": "unit", "unit": "auth", "fingerprint": "sha256:" + "d" * 64, "command_sha256": SHA,
+                                       "command_label": "npm test", "started_at": T(39), "finished_at": T(40), "exit_code": 0, "signal": None, "error": None,
+                                       "verified": True, "evidence_unchanged": True, "stdout_bytes": 0, "stderr_bytes": 0, "stdout_tail": "", "stderr_tail": "",
+                                       "stdout_sha256": SHA, "stderr_sha256": SHA, **more})
+    proof_file = f"{CREATED_DIR}/.aidlc-construction-checkpoints/auth/unit.json"
+    check_("checkpoint/status_rows_by_hand", coded(), [*reviewed_auth, ["@append", CREATED_SHARD, verified_row() + asked_row(42) + approved_row(43)], ck(),
+                                                         ["@write", proof_file, proof()], ck(), ck("auth", "--kind", "skeleton")])
+    check_("checkpoint/status_rejected_by_hand", coded(), [*reviewed_auth, ["@append", CREATED_SHARD, verified_row() + approved_row(43, "GATE_REJECTED")], ck()])
+    check_("checkpoint/status_review_not_finished", coded(),
+           [code_asks(1), ["@append", CREATED_SHARD, verified_row(40, '**Review Not Finished**: {"code-generation":"WORKFLOW_STARTED:2026-01-05T10:00:00Z#1"}')], ck(),
+            ["@append", CREATED_SHARD, verified_row(41, '**Review Not Finished**: {"code-generation"')], ck()])
+    for label, text in (("broken", "{"), ("not_v4", proof(version=3)), ("long_label", proof(command_label="x" * 1025)), ("odd_label", proof(command_label="a\u0085b")),
+                        ("array", "[]")):
+        check_(f"checkpoint/status_proof_{label}", coded(), [*reviewed_auth, ["@append", CREATED_SHARD, verified_row()], ["@write", proof_file, text], ck()])
+    check_("checkpoint/status_proof_a_directory", coded(), [*reviewed_auth, ["@write", proof_file + "/x", "x"], ck()])
+    check_("checkpoint/status_proof_behind_a_link", coded(), [*reviewed_auth, ["@write", "elsewhere/unit.json", proof()], ck()],
+           edits=[lambda tree: (os.makedirs(tree.path(f"{CREATED_DIR}/.aidlc-construction-checkpoints"), exist_ok=True),
+                                os.symlink(tree.path("elsewhere"), tree.path(f"{CREATED_DIR}/.aidlc-construction-checkpoints/auth")))])
+    # (A unit whose walk runs Code Generation alone, completed and reviewed: its checkpoint is ready.)
+    only_code = at_stage(REVIEWED(CREATED_STATE, "adversarial"), "code-generation", done=["intent-capture"],
+                         skipped=["functional-design", "nfr-requirements", "nfr-design", "infrastructure-design"], phase="CONSTRUCTION")
+    completed = ["@append", CREATED_SHARD, unit_row("COMPLETED", "auth", 30, ck_floor, stage="code-generation")]
+    check_("checkpoint/status_ready", coded(only_code), [*reviewed_auth, completed, ck()])
+    # (The unit's completion: started again, paused, at another floor, with no floor; and a stage the unit skipped.)
+    for label, row in (("started_again", unit_row("STARTED", "auth", 31, ck_floor, stage="code-generation")),
+                       ("paused", unit_row("PAUSED", "auth", 31, ck_floor, stage="code-generation")),
+                       ("another_floor", unit_row("COMPLETED", "auth", 31, ck_floor.replace("#1", "#2"), stage="code-generation")),
+                       ("no_floor", unit_row("COMPLETED", "auth", 31, stage="code-generation"))):
+        check_(f"checkpoint/status_ready_then_{label}", coded(only_code), [*reviewed_auth, completed, ["@append", CREATED_SHARD, row], ck()])
+    check_("checkpoint/status_a_stage_skipped_for_the_unit", coded(at_stage(REVIEWED(CREATED_STATE, "adversarial"), "code-generation", done=["intent-capture", "functional-design"],
+                                                                            skipped=["nfr-requirements", "nfr-design", "infrastructure-design"], phase="CONSTRUCTION")),
+           [*reviewed_auth, completed, ["@append", CREATED_SHARD, unit_row("SKIPPED", "auth", 5, ck_floor, "**Reason**: x")], ck(), ck("api")])
+    # (Its verification and approval written by hand over the fingerprint the engine says: verified and approved
+    # while the evidence holds; the proof gone, the committed row restores it; the evidence moved, neither holds.)
+    fp = "sha256:" + "d" * 64
+    ready_verified = lambda *more: ["@append", CREATED_SHARD, verified_row(40, *more).replace(fp, "{FINGERPRINT}")]
+    ready_approved = lambda event="GATE_APPROVED", *more: ["@append", CREATED_SHARD, approved_row(41, event, *more).replace(ck_stages, "**Stages**: code-generation")
+                                                           .replace(fp, "{FINGERPRINT}")]
+    ready_proof = lambda **more: ["@write", proof_file, proof(**more).replace(fp, "{FINGERPRINT}")]
+    check_("checkpoint/status_ready_verified", coded(only_code), [*reviewed_auth, completed, ck(), ready_verified(), ready_proof(), ck(), ready_approved(), ck(),
+                                                                  ["@remove", proof_file], ck(), ["@write", "src/auth/new.ts", "x\n"], ck()])
+    check_("checkpoint/status_ready_verified_skeleton", coded(only_code), [*reviewed_auth, completed, ck("auth", "--kind", "skeleton"),
+                                                                           ["@append", CREATED_SHARD, verified_row(40).replace(fp, "{FINGERPRINT}").replace("**Kind**: unit", "**Kind**: skeleton")],
+                                                                           ["@write", f"{CREATED_DIR}/.aidlc-construction-checkpoints/auth/skeleton.json", proof(kind="skeleton").replace(fp, "{FINGERPRINT}")],
+                                                                           ck("auth", "--kind", "skeleton"),
+                                                                           ["@append", CREATED_SHARD, approved_row(41).replace(ck_stages, "**Stages**: code-generation").replace(fp, "{FINGERPRINT}")
+                                                                            .replace("construction-unit", "walking-skeleton")], ck("auth", "--kind", "skeleton")])
+    check_("checkpoint/status_ready_autonomous", coded(only_code), [*reviewed_auth, completed, ck(), ready_verified(), ready_proof(),
+                                                                    ["@append", CREATED_SHARD, approved_row(41).replace(ck_stages, "**Stages**: code-generation").replace(fp, "{FINGERPRINT}")
+                                                                     .replace("**User Input**: Approve", "**Autonomous**: true")], ck()])
+    for label, more in (("failed", {"exit_code": 1}), ("not_verified", {"verified": False}), ("another_command", {"command_sha256": "e" * 64}), ("signal", {"signal": "SIGTERM"}),
+                        ("unfinished", {"finished_at": None}), ("evidence_moved", {"evidence_unchanged": False})):
+        check_(f"checkpoint/status_ready_proof_{label}", coded(only_code), [*reviewed_auth, completed, ck(), ready_verified(), ready_proof(**more), ready_approved(), ck()])
+    check_("checkpoint/status_ready_row_not_verified", coded(only_code), [*reviewed_auth, completed, ck(), ["@append", CREATED_SHARD, verified_row(40).replace(fp, "{FINGERPRINT}")
+                                                                          .replace("**Verified**: true", "**Verified**: false")], ready_proof(), ck(), ["@remove", proof_file], ready_approved(), ck()])
+    check_("checkpoint/status_ready_another_floor", coded(only_code), [*reviewed_auth, completed, ck(), ["@append", CREATED_SHARD, verified_row(40).replace(fp, "{FINGERPRINT}")
+                                                                       .replace("#1", "#2")], ready_proof(), ck()])
+    check_("checkpoint/status_ready_asked", coded(only_code), [*reviewed_auth, completed, ck(), ["@append", CREATED_SHARD, asked_row(39).replace(fp, "{FINGERPRINT}")], ck(),
+                                                               ready_verified(), ready_proof(), ready_approved(), ck()])
+    # (The unit let go on over a review that did not finish, whose verdict came after the approval; the stage's
+    # outputs changed after a ready checkpoint.)
+    not_finished_floor = '**Review Not Finished**: {"code-generation":"WORKFLOW_STARTED:2026-01-05T10:00:00Z#1"}'
+    check_("checkpoint/status_ready_verdict_after_the_approval", coded(only_code),
+           [code_asks(1), completed, ck(), ready_verified(not_finished_floor), ready_proof(), ready_approved("GATE_APPROVED", "**Review**: not finished"), ck(),
+            writes(unit_review()), code_says(1), ck()])
+    for label, state in (("", only_code), ("_fenced", only_code.replace("- **Guard Policy**: off (from scope feature)", "- **Guard Policy**: strict"))):
+        check_(f"checkpoint/status_ready_then_outputs_changed{label}", coded(state),
+               [*reviewed_auth, completed, ["@write", f"{CREATED_DIR}/construction/auth/code-generation/code-summary.md", "# changed\n"], ck()])
+    # (A verification or an approval that is not quite the checkpoint's: the row at another floor or not verified,
+    # the gate of another scope or over other stages, a skeleton approved by the autonomy rather than the person.)
+    approved_as = lambda old, new_: ["@append", CREATED_SHARD, approved_row(41).replace(ck_stages, "**Stages**: code-generation").replace(fp, "{FINGERPRINT}").replace(old, new_)]
+    verified_as = lambda old, new_: ["@append", CREATED_SHARD, verified_row(40).replace(fp, "{FINGERPRINT}").replace(old, new_)]
+    for label, steps in (("row_at_another_floor", [verified_as(ck_floor, ck_floor.replace("#1", "#2")), ready_proof(), ready_approved()]),
+                         ("row_not_verified", [verified_as("**Verified**: true", "**Verified**: false"), ready_proof(), ready_approved()]),
+                         ("gate_of_another_scope", [ready_verified(), ready_proof(), approved_as("**Gate Scope**: unit-end", "**Gate Scope**: stage-end")]),
+                         ("gate_over_other_stages", [ready_verified(), ready_proof(), approved_as("**Stages**: code-generation", "**Stages**: functional-design, code-generation")]),
+                         ("gate_at_another_floor", [ready_verified(), ready_proof(), approved_as(ck_floor, ck_floor.replace("#1", "#2"))])):
+        check_(f"checkpoint/status_ready_{label}", coded(only_code), [*reviewed_auth, completed, ck(), *steps, ck()])
+    check_("checkpoint/status_ready_skeleton_autonomous", coded(only_code),
+           [*reviewed_auth, completed, ck("auth", "--kind", "skeleton"),
+            ["@append", CREATED_SHARD, verified_row(40).replace(fp, "{FINGERPRINT}").replace("**Kind**: unit", "**Kind**: skeleton")],
+            ["@write", f"{CREATED_DIR}/.aidlc-construction-checkpoints/auth/skeleton.json", proof(kind="skeleton").replace(fp, "{FINGERPRINT}")],
+            ["@append", CREATED_SHARD, approved_row(41).replace(ck_stages, "**Stages**: code-generation").replace(fp, "{FINGERPRINT}").replace("construction-unit", "walking-skeleton")
+             .replace("**User Input**: Approve", "**Autonomous**: true")], ck("auth", "--kind", "skeleton")])
+    # (A skeleton approved, then the unit's checkpoint rejected; the unit's verification read for the skeleton; a
+    # unit never reviewed; a walk with no stage that writes the unit's source.)
+    skeleton_proof = ["@write", f"{CREATED_DIR}/.aidlc-construction-checkpoints/auth/skeleton.json", proof(kind="skeleton").replace(fp, "{FINGERPRINT}")]
+    skeleton_approved = approved_as("construction-unit", "walking-skeleton")
+    check_("checkpoint/status_ready_skeleton_then_unit_rejected", coded(only_code),
+           [*reviewed_auth, completed, ck("auth", "--kind", "skeleton"), verified_as("**Kind**: unit", "**Kind**: skeleton"), skeleton_proof, skeleton_approved,
+            ck("auth", "--kind", "skeleton"), ["@append", CREATED_SHARD, approved_row(42, "GATE_REJECTED").replace(ck_stages, "**Stages**: code-generation")], ck("auth", "--kind", "skeleton")])
+    check_("checkpoint/status_ready_skeleton_over_the_units_verification", coded(only_code),
+           [*reviewed_auth, completed, ck("auth", "--kind", "skeleton"), ready_verified(), skeleton_proof, skeleton_approved, ck("auth", "--kind", "skeleton")])
+    check_("checkpoint/status_ready_never_reviewed", coded(only_code), [completed, ck(), code_asks(1), ck()])
+    check_("checkpoint/status_no_source_stage", designed(state=at_stage(REVIEWED(CREATED_STATE, "adversarial"), "functional-design", done=["intent-capture"],
+                                                                         skipped=["nfr-requirements", "nfr-design", "infrastructure-design", "code-generation"], phase="CONSTRUCTION"),
+                                                          **unit_outputs()), [ck()])
+    # (What runs no further than the status yet: the checkpoint's other actions and the bolt's other verbs.)
+    for action in ("ask", "verify", "approve", "reject"):
+        check_(f"checkpoint/action_{action}_not_ported", coded(only_code), [*reviewed_auth, completed, ck("auth", "--action", action)])
+    check_("checkpoint/verbs_not_ported", coded(), [["@bolt", verb, "--unit", "auth"] for verb in ("start", "complete", "fail", "abort", "set-autonomy", "swarm-checkpoint",
+                                                                                               "dispatch-event", "hold-merge", "release-merge")])
+    check_("checkpoint/status_flags", coded(), [["@bolt", "checkpoint"], ck("auth", "--kind", "nope"), ck("auth", "--kind"), ck("auth", "--action", "status", "--check-cmd", "npm test"),
+                                                 ck("auth", "--over-unfinished-review", "true"), ck("auth", "--action", "nope"), ck("auth", "--action", "status", "--extra", "x"),
+                                                 ["@bolt", "checkpoint", "--unit"], ["@bolt"], ["@bolt", "nope"]])
     UNRECORDED.update(f"log/review/verdict/unit_source{rest}" for rest in (
         "", "_moved", "_moved_accepted", "_unclaimed_moved", "_manifest_changed", "_manifest_broken", "_manifest_gone", "_single", "_then_moved", "_then_moved_fenced",
         "_then_moved_unchecked", "_then_unclaimed_moved", "_two_units_then_moved"))

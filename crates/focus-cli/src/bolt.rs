@@ -1,0 +1,163 @@
+//! `focus engine bolt <verb>`: `checkpoint --action status` reads a unit's
+//! Construction checkpoint. Every other verb, and every other action of
+//! the checkpoint, is refused by name until it is ported.
+//!
+//! Mirrors `main`, `parseFlags`, `handleCheckpoint` and `error` in
+//! `aidlc-bolt.ts`.
+
+use focus_js::text::trim;
+use focus_lifecycle::checkpoint::{self, Kind};
+use focus_lifecycle::workflow::Workflow;
+use focus_workspace::records::{self, Invoker, Selector};
+
+use crate::Failure;
+use crate::args::Args;
+use crate::report::{Context, Refusal};
+
+const HELP: &str = "\
+Usage: focus engine bolt <verb> [--project-dir <dir>]
+
+A unit's bolt and its Construction checkpoint.
+
+  checkpoint --unit <name> [--kind unit|skeleton] [--action status]
+                           What the unit's checkpoint stands at: the evidence of each
+                           per-unit Construction stage, its fingerprint, whether it was
+                           verified and approved
+";
+
+/// The verbs upstream knows that Focus does not run yet.
+const NOT_PORTED: [&str; 9] = [
+    "start",
+    "complete",
+    "fail",
+    "abort",
+    "set-autonomy",
+    "swarm-checkpoint",
+    "dispatch-event",
+    "hold-merge",
+    "release-merge",
+];
+
+pub fn run(args: &mut Args) -> Result<(), Failure> {
+    if matches!(args.peek(), Some("--help" | "-h")) {
+        println!("{HELP}");
+        return Ok(());
+    }
+    let command = trim(&format!("focus-bolt {}", args.remaining().join(" "))).to_owned();
+    let project_dir = match args.value("--project-dir") {
+        Ok(project_dir) => project_dir,
+        Err(message) => return Err(Failure::Message(message)),
+    };
+    let harness = match args.value("--harness") {
+        Ok(harness) => harness,
+        Err(message) => return Err(Failure::Message(message)),
+    };
+    let context = Context {
+        project_dir,
+        harness,
+        tool: "focus-bolt",
+        command,
+        selector: Selector::default(),
+    };
+    match answer(args, &context) {
+        Ok(text) => {
+            println!("{text}");
+            Ok(())
+        }
+        Err(refusal) => Err(context.refuse(&refusal)),
+    }
+}
+
+/// `parseFlags`: each `--name` takes the argument after it.
+fn parse_flags(args: &[String]) -> Result<Vec<(String, String)>, Refusal> {
+    let mut flags: Vec<(String, String)> = Vec::new();
+    let mut index = 0;
+    while index < args.len() {
+        let arg = &args[index];
+        if !arg.starts_with("--") {
+            index += 1;
+            continue;
+        }
+        let Some(value) = args.get(index + 1) else {
+            return Err(Refusal::of(format!(
+                "{arg} expects a value, got end of arguments."
+            )));
+        };
+        if value.starts_with("--") {
+            return Err(Refusal::of(format!(
+                "{arg} expects a value, got another flag: \"{value}\". Did you forget the value?"
+            )));
+        }
+        let name = arg[2..].to_owned();
+        flags.retain(|(known, _)| *known != name);
+        flags.push((name, value.clone()));
+        index += 2;
+    }
+    Ok(flags)
+}
+
+fn answer(args: &mut Args, context: &Context) -> Result<String, Refusal> {
+    let rest = args.take_rest();
+    let verb = rest.first().map(String::as_str);
+    match verb {
+        Some("checkpoint") => checkpoint(&rest[1..], context),
+        Some(verb) if NOT_PORTED.contains(&verb) => Err(Refusal::of(format!(
+            "bolt {verb} is not ported to Focus yet: only `bolt checkpoint --action status` runs."
+        ))),
+        other => Err(Refusal::of(format!(
+            "Unknown subcommand: {}. Valid: start, complete, fail, abort, set-autonomy, checkpoint, swarm-checkpoint, dispatch-event, hold-merge, release-merge",
+            other.unwrap_or("undefined")
+        ))),
+    }
+}
+
+/// `handleCheckpoint`, for `--action status`.
+fn checkpoint(args: &[String], context: &Context) -> Result<String, Refusal> {
+    let over_unfinished = args.iter().any(|arg| arg == "--over-unfinished-review");
+    let kept: Vec<String> = args
+        .iter()
+        .filter(|arg| *arg != "--over-unfinished-review")
+        .cloned()
+        .collect();
+    let flags = parse_flags(&kept)?;
+    let flag = |name: &str| {
+        flags
+            .iter()
+            .find(|(known, _)| known == name)
+            .map(|(_, value)| value.as_str())
+    };
+    if over_unfinished && flag("action") != Some("verify") {
+        return Err(Refusal::of(
+            "checkpoint --over-unfinished-review goes with --action verify.",
+        ));
+    }
+    if flag("check-cmd").is_some() {
+        return Err(Refusal::of(format!(
+            "checkpoint no longer accepts --check-cmd. {} Run checkpoint --action verify without --check-cmd.",
+            focus_lifecycle::construction_policy::VERIFICATION_RECOVERY
+        )));
+    }
+    let Some(unit) = flag("unit").filter(|unit| !unit.is_empty()) else {
+        return Err(Refusal::of("checkpoint requires --unit <name>"));
+    };
+    let Some(kind) = Kind::of(flag("kind").unwrap_or("unit")) else {
+        return Err(Refusal::of("checkpoint --kind must be unit or skeleton"));
+    };
+    match flag("action").unwrap_or("status") {
+        "status" => {
+            let layout = context.workspace()?;
+            let invoker = Invoker::from_env();
+            let selection = records::resolve_selection(&layout, &Selector::default(), &invoker)?;
+            let wf = Workflow::open(layout, selection, invoker)?;
+            Ok(focus_js::json::stringify(&checkpoint::status(
+                &wf, unit, kind,
+            )?))
+        }
+        action @ ("ask" | "verify" | "approve" | "reject") => Err(Refusal::of(format!(
+            "bolt checkpoint --action {action} is not ported to Focus yet: only --action status runs."
+        ))),
+        _ => Err(Refusal::of(
+            "checkpoint --action must be status, ask, verify, approve or reject",
+        )),
+    }
+}
