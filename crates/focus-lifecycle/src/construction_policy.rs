@@ -62,7 +62,7 @@ const PERSONS_WORDS_FIELD: &str = "Person Reply";
 const POLICY_RECOVERY: &str = "When the person asks for this Construction change, run focus engine state set-construction-checkpoints, set-construction-execution, or set-construction-iteration with the value they asked for, then say its notice line to them. Do not ask them to confirm it, and never change it on your own.";
 
 /// `VERIFICATION_COMMAND_RECOVERY`.
-const VERIFICATION_RECOVERY: &str = "Write the proposed command to <record>/verification-command.txt with the harness file-write tool (never shell echo or a heredoc); never interpolate repo-derived command text into a shell line. Record the human choice with focus engine log decision --stage \"<stage>\" --checkpoint verification-command --command-file verification-command.txt --decision \"Use this command to verify each completed Unit?\" --options \"Approve,Request Changes\", then wait for the human's offered choice in that session and run focus engine log answer --stage \"<stage>\" --checkpoint verification-command --command-file verification-command.txt --details \"Approve\". Both commands find the session they run in. Apply the receipt with focus engine state set-construction-verification-command --command-file verification-command.txt.";
+pub const VERIFICATION_RECOVERY: &str = "Write the proposed command to <record>/verification-command.txt with the harness file-write tool (never shell echo or a heredoc); never interpolate repo-derived command text into a shell line. Record the human choice with focus engine log decision --stage \"<stage>\" --checkpoint verification-command --command-file verification-command.txt --decision \"Use this command to verify each completed Unit?\" --options \"Approve,Request Changes\", then wait for the human's offered choice in that session and run focus engine log answer --stage \"<stage>\" --checkpoint verification-command --command-file verification-command.txt --details \"Approve\". Both commands find the session they run in. Apply the receipt with focus engine state set-construction-verification-command --command-file verification-command.txt.";
 
 /// `handleSetSkeletonStance`: the stance the conductor classified. It is
 /// metadata the next step reads, not a transition: no row is left.
@@ -462,33 +462,32 @@ fn command_file(wf: &Workflow, file: &str) -> Result<Command> {
 /// `authorizedVerificationCommand`: the state's command, when the latest
 /// receipt of this workflow carries its digest and the person's approval.
 fn command_is_authorized(wf: &Workflow, state: &str) -> bool {
-    let Some(field) = get_field(state, VERIFICATION_COMMAND).filter(|field| !field.is_empty())
-    else {
-        return false;
-    };
-    if active_intent_uuid(&wf.layout, None).is_none() {
-        return false;
-    }
-    let Ok(command) = command_details(field) else {
-        return false;
-    };
-    let Some(rows) = workflow_rows(wf) else {
-        return false;
-    };
-    let Some(start) = workflow_start(&rows) else {
-        return false;
-    };
+    workflow_rows(wf).is_some_and(|rows| authorized_command(wf, state, &rows).is_some())
+}
+
+/// [`command_is_authorized`] over the workflow's own rows, read by the
+/// caller (a stage run by itself left out): the command and its digest.
+pub(crate) fn authorized_command(
+    wf: &Workflow,
+    state: &str,
+    rows: &[ShardEvent],
+) -> Option<(String, String)> {
+    let field = get_field(state, VERIFICATION_COMMAND).filter(|field| !field.is_empty())?;
+    active_intent_uuid(&wf.layout, None)?;
+    let command = command_details(field).ok()?;
+    let start = workflow_start(rows)?;
     let receipts: Vec<&ShardEvent> = rows
         .iter()
         .filter(|row| row.event == "VERIFICATION_COMMAND_RECORDED")
         .collect();
     let [receipt] = maximal(&receipts)[..] else {
-        return false;
+        return None;
     };
-    definitely_before(start, receipt)
+    (definitely_before(start, receipt)
         && block_field(&receipt.block, "Checkpoint") == Some(VERIFICATION_COMMAND)
         && block_field(&receipt.block, "Command SHA-256") == Some(command.sha256.as_str())
-        && block_field(&receipt.block, "User Input") == Some("Approve")
+        && block_field(&receipt.block, "User Input") == Some("Approve"))
+    .then_some((command.text, command.sha256))
 }
 
 /// `handleSetConstructionVerificationCommand`: the command the person
