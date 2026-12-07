@@ -1,13 +1,15 @@
 //! `focus engine bolt <verb>`: `checkpoint --action status` reads a unit's
-//! Construction checkpoint, and `--action verify` runs the command that
-//! verifies it. Every other verb, and the checkpoint's question and answer,
-//! is refused by name until it is ported.
+//! Construction checkpoint, `--action verify` runs the command that
+//! verifies it, and `--action ask`, `approve` and `reject` put it to the
+//! person and record their decision. Every other verb is refused by name
+//! until it is ported.
 //!
 //! Mirrors `main`, `parseFlags`, `handleCheckpoint` and `error` in
 //! `aidlc-bolt.ts`.
 
 use focus_js::text::trim;
 use focus_lifecycle::checkpoint::{self, Kind};
+use focus_lifecycle::checkpoint_approval;
 use focus_lifecycle::workflow::Workflow;
 use focus_workspace::records::{self, Invoker, Selector};
 
@@ -27,6 +29,12 @@ A unit's bolt and its Construction checkpoint.
   checkpoint --unit <name> [--kind unit|skeleton] --action verify [--over-unfinished-review]
                            Run the verification command the person authorized against the
                            unit's work, and record its proof; exits 1 when it did not pass
+  checkpoint --unit <name> [--kind unit|skeleton] --action ask [--session <id>]
+                           Ask the person to approve the verified checkpoint
+  checkpoint --unit <name> [--kind unit|skeleton] --action approve [--user-input <reply>] [--session <id>]
+                           Record the person's approval of the checkpoint they were asked about
+  checkpoint --unit <name> [--kind unit|skeleton] --action reject [--reason <text>] [--session <id>]
+                           Record the person's change request; the reason is their words when none is given
 ";
 
 /// The verbs upstream knows that Focus does not run yet.
@@ -111,7 +119,7 @@ fn answer(args: &mut Args, context: &Context) -> Result<(String, bool), Refusal>
     match verb {
         Some("checkpoint") => checkpoint(&rest[1..], context),
         Some(verb) if NOT_PORTED.contains(&verb) => Err(Refusal::of(format!(
-            "bolt {verb} is not ported to Focus yet: only `bolt checkpoint --action status` and `--action verify` run."
+            "bolt {verb} is not ported to Focus yet: only `bolt checkpoint` runs."
         ))),
         other => Err(Refusal::of(format!(
             "Unknown subcommand: {}. Valid: start, complete, fail, abort, set-autonomy, checkpoint, swarm-checkpoint, dispatch-event, hold-merge, release-merge",
@@ -173,9 +181,42 @@ fn checkpoint(args: &[String], context: &Context) -> Result<(String, bool), Refu
             let verified = result.get("verified") == Some(&serde_json::Value::Bool(true));
             Ok((focus_js::json::stringify(&result), verified))
         }
-        action @ ("ask" | "approve" | "reject") => Err(Refusal::of(format!(
-            "bolt checkpoint --action {action} is not ported to Focus yet: only --action status and verify run."
-        ))),
+        action @ ("ask" | "approve" | "reject") => {
+            let layout = context.workspace()?;
+            let invoker = Invoker::from_env();
+            // `checkpointSession`: `--session`, or the session this command
+            // runs in; the ask and a rejection need one, and so does an
+            // approval that reports the person's reply.
+            let required = action != "approve" || flag("user-input").is_some();
+            let flagged = flag("session")
+                .map(trim)
+                .filter(|session| !session.is_empty());
+            let session = match flagged {
+                Some(session) => session.to_owned(),
+                None => records::invoking_session_id(&layout, &invoker)?.unwrap_or_default(),
+            };
+            if required && session.is_empty() {
+                return Err(Refusal::of(
+                    "Could not tell which session this is. Run the command again with --session set to the Runtime Session shown in this session's AI-DLC context.",
+                ));
+            }
+            let selection = records::resolve_selection(&layout, &Selector::default(), &invoker)?;
+            let wf = Workflow::open(layout, selection, invoker)?;
+            let result = match action {
+                "ask" => checkpoint_approval::ask(&wf, unit, kind, &session)?,
+                "approve" => {
+                    checkpoint_approval::approve(&wf, unit, kind, flag("user-input"), &session)?
+                }
+                _ => checkpoint_approval::reject(
+                    &wf,
+                    unit,
+                    kind,
+                    flag("reason").unwrap_or(""),
+                    &session,
+                )?,
+            };
+            Ok((focus_js::json::stringify(&result), true))
+        }
         _ => Err(Refusal::of(
             "checkpoint --action must be status, ask, verify, approve or reject",
         )),

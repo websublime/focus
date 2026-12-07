@@ -45,6 +45,7 @@ What is normalised before comparing, besides the map, and nothing else:
   - for the audit command, the shape of a refusal upstream lets reach its
     runtime (see SHAPES).
 """
+import glob
 import hashlib
 import json
 import os
@@ -193,6 +194,12 @@ SHAPES = {
         "a checkpoint's verification names its proof by a random id (`randomUUID`), which its row repeats: each id "
         "is compared as <verification-N>, in the order each engine first writes it (its answer first, then each file "
         "by name), and the proof's two times as any time written during the run",
+    "challenge-id":
+        "a protected question is named by a random challenge (16 random bytes, `randomBytes`), which its reply "
+        "repeats: each challenge is compared as <challenge-N>, in the order each engine first writes it (its answer "
+        "first, then each file by name). Its target holds the checkpoint's fingerprint and its verification's id, "
+        "so the digest of the target is the tree's own: one that is the digest of the file's own target is compared "
+        "as <target-digest>, and the target as the rest of the file",
     "checkpoint-fingerprint":
         "a unit's Construction checkpoint is named by a fingerprint over its evidence, which names the record by "
         "its path from the project, and that path carries the workspace directory's name (aidlc/ there, focus/ "
@@ -1426,6 +1433,9 @@ def normalise_audit(text, tree, engine):
     text = text.replace("focus engine log review ", "<cli> log review ")
     text = re.sub(r"`(?:bun \.claude/tools/)?(?:aidlc|focus)-log\.ts ((?:decision|answer) [^`]*)`", r"<run log \1>", text)
     text = re.sub(r"`focus engine log ((?:decision|answer) [^`]*)`", r"<run log \1>", text)
+    # The bolt tool named in a sentence the agent runs next (`aidlcToolInvocation("bolt")`).
+    text = re.sub(r"\bbun \.claude/tools/(?:aidlc|focus)-bolt\.ts ", "<cli> bolt ", text)
+    text = text.replace("focus engine bolt ", "<cli> bolt ")
     # (A tool's script named bare with its arguments, in backticks: upstream's spelling of the form below.)
     text = re.sub(r"`(?:aidlc|focus)-(state|orchestrate)\.ts ([^`]+)`", r"<cli> \1 \2", text)
     # A tool's script named whole in a sentence (the `next` a refusal tells the agent to run, the `report` a way
@@ -1925,9 +1935,26 @@ HOST_MARKS = ("CLAUDECODE", "CLAUDE_CODE_", "CODEX_", "CURSOR_", "KIRO_", "OPENC
 PRELOAD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "preimage.ts")
 
 
-def checkpoint_fingerprints(tree):
+def ledger_times(ts, rs):
+    """Upstream's row times mapped to Focus's, row by row over each shard of the two trees, where the shards hold
+    the same rows: the times written during the run, which differ by the second the row was written at."""
+    times = {}
+    for path in glob.glob(os.path.join(ts.root, "*", "spaces", "*", "intents", "*", "audit", "*.md")):
+        mine = os.path.join(rs.root, to_focus(os.path.relpath(path, ts.root)))
+        try:
+            with open(path, encoding="utf-8") as left, open(mine, encoding="utf-8") as right:
+                theirs, ours = (re.findall(r"^\*\*Timestamp\*\*: (\S+)$", handle.read(), re.M) for handle in (left, right))
+        except OSError:
+            continue
+        if len(theirs) == len(ours):
+            times.update((a, b) for a, b in zip(theirs, ours) if a != b)
+    return times
+
+
+def checkpoint_fingerprints(tree, times=None):
     """Each Construction checkpoint fingerprint upstream computed in `tree`, mapped to the one Focus computes over
-    the same evidence in its own names (SHAPES: checkpoint-fingerprint)."""
+    the same evidence in its own names (SHAPES: checkpoint-fingerprint). A run floor named by a row written during
+    the run is named with Focus's time for the same row (`times`)."""
     sha = lambda text: "sha256:" + hashlib.sha256(text.encode("utf-8")).hexdigest()
     try:
         with open(tree.root + ".preimages", encoding="utf-8") as handle:
@@ -1942,6 +1969,8 @@ def checkpoint_fingerprints(tree):
             continue
         workflow = json.loads(text).get("workflow")
         mapped = text.replace(workflow, blocks[workflow]) if workflow in blocks else text
+        for theirs, ours_at in (times or {}).items():
+            mapped = mapped.replace(f":{theirs}#", f":{ours_at}#")
         ours[sha(text)] = sha(to_focus(mapped))
     return ours
 
@@ -1962,6 +1991,48 @@ def settle_verification_ids(outputs):
     for key in list(outputs):
         outputs[key] = VERIFICATION_ID.sub(lambda m: names.get(m.group(0), m.group(0)), outputs[key])
     return True
+
+
+CHALLENGE_ID = re.compile(r'(?<="challengeId": ")[0-9a-f]{32}(?=")')
+
+
+def settle_challenge_ids(outputs):
+    """Each random challenge a protected question was minted with, as <challenge-N> in the order each is first
+    written. True when one was minted, not only written by hand (SHAPES: challenge-id)."""
+    order = sorted(outputs, key=lambda key: (key not in ("stdout", "stderr"), key != "stdout", key))
+    names = {}
+    for key in order:
+        for found in CHALLENGE_ID.findall(outputs[key]):
+            names.setdefault(found, f"<challenge-{len(names) + 1}>")
+    if not names:
+        return False
+    for key in list(outputs):
+        outputs[key] = CHALLENGE_ID.sub(lambda m: names.get(m.group(0), m.group(0)), outputs[key])
+    return any(len(set(name)) > 1 for name in names)
+
+
+def js_target_digest(target):
+    """`protectedTargetDigest`: the sha256 of the target's JSON, its object keys sorted at every level (as a
+    JavaScript object lists them: integer-like keys first, ascending)."""
+    def canonical(value):
+        if isinstance(value, list):
+            return [canonical(item) for item in value]
+        if isinstance(value, dict):
+            keys = sorted(value, key=lambda key: key.encode("utf-16-be"))
+            index = lambda key: key.isascii() and key.isdigit() and (key == "0" or key[0] != "0") and int(key) < 2**32 - 1
+            keys = sorted((key for key in keys if index(key)), key=int) + [key for key in keys if not index(key)]
+            return {key: canonical(value[key]) for key in keys}
+        return value
+    return hashlib.sha256(json.dumps(canonical(target), separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+
+
+def settled_target_digest(text):
+    """A protected question's `targetDigest`, as <target-digest> when it is the digest of the file's own target."""
+    try:
+        target = json.loads(text)["target"]
+    except (ValueError, KeyError, TypeError):
+        return text
+    return text.replace(f'"targetDigest": "{js_target_digest(target)}"', '"targetDigest": "<target-digest>"')
 
 
 def run_audit(engine, tree, args, env, tool="audit"):
@@ -2212,7 +2283,7 @@ def compare_audit(name, trees, steps, env, tool="audit"):
     ts, rs = trees
     outcome, shaped, shaped_ask, shaped_basis = {}, False, False, False
     shaped_authorization = False
-    shaped_review = shaped_brief = shaped_checkpoint = shaped_verification = False
+    shaped_review = shaped_brief = shaped_checkpoint = shaped_verification = shaped_challenge = False
     shaped_offsets = shaped_thrown = shaped_pair = False
     started_from = None
     # (A link no recording carries, whether the tree starts with it or a step makes it.)
@@ -2341,21 +2412,17 @@ def compare_audit(name, trees, steps, env, tool="audit"):
             shown, text = minted(rel, text if text is None else normalise_audit(text, tree, engine))
             if text is not None and "**Source Baseline**: sha256:" in text:
                 text = verified_baselines(tree, text)
+            # A protected question names its target by the digest of the target's JSON, which holds the tree's own
+            # fingerprint and verification id (SHAPES: challenge-id): a digest of the file's own target is compared
+            # as <target-digest>, and the target itself as the rest of the file is.
+            if text is not None and '"targetDigest": "' in text:
+                text = settled_target_digest(text)
             outcome[engine][shown] = "<removed>" if text is None else text
         # A summary's authorization id is taken over the questions file's name, which carries the workspace
         # directory's (SHAPES: summary-authorization).
         # A review's request id is random and its attempt's name carries the tree's path (SHAPES: review-ids).
         # A checkpoint's fingerprint hashes the record's path, which carries the workspace directory's name
         # (SHAPES: checkpoint-fingerprint).
-        if engine == "ts":
-            ours = checkpoint_fingerprints(tree)
-            for key in list(outcome[engine]):
-                text, named = outcome[engine].pop(key), key
-                for theirs, mine in ours.items():
-                    if theirs in text or theirs in named:
-                        shaped_checkpoint = True
-                    text, named = text.replace(theirs, mine), named.replace(theirs, mine)
-                outcome[engine][named] = text
         settled = settle_review_ids(tree, outcome[engine])
         shaped_review |= settled and engine == "ts"
         # A kept brief is named by the digest of a text that names the workspace directory (SHAPES: brief-digest).
@@ -2364,11 +2431,23 @@ def compare_audit(name, trees, steps, env, tool="audit"):
         shaped_ask |= settle_guard_series(outcome[engine]) and engine == "ts"
         # A verification's proof is named by a random id (SHAPES: verification-id).
         shaped_verification |= settle_verification_ids(outcome[engine]) and engine == "ts"
+        # A protected question is named by a random challenge (SHAPES: challenge-id).
+        shaped_challenge |= settle_challenge_ids(outcome[engine]) and engine == "ts"
         own_ids = authorization_ids(tree)
         if own_ids:
             shaped_authorization |= engine == "ts"
             for key, text in outcome[engine].items():
                 outcome[engine][key] = AUTHORIZATION_ID.sub(lambda m: "<verified>" if m.group(0) in own_ids else m.group(0), text)
+    # (After both engines ran: a fingerprint over a run floor that a row written during the run named is taken
+    # with the time Focus's own row has, read off the two ledgers row by row.)
+    ours = checkpoint_fingerprints(ts, ledger_times(ts, rs))
+    for key in list(outcome["ts"]):
+        text, named = outcome["ts"].pop(key), key
+        for theirs, mine in ours.items():
+            if theirs in text or theirs in named:
+                shaped_checkpoint = True
+            text, named = text.replace(theirs, mine), named.replace(theirs, mine)
+        outcome["ts"][named] = text
     for engine in ("ts", "rs"):
         outcome[engine] = placeholder_messages(outcome[engine])
     problems = []
@@ -2406,6 +2485,9 @@ def compare_audit(name, trees, steps, env, tool="audit"):
         if shaped_verification:
             shapes["verification-id"] += 1
             detail += "  (verification ids settled)"
+        if shaped_challenge:
+            shapes["challenge-id"] += 1
+            detail += "  (challenges settled)"
         if shaped_checkpoint:
             shapes["checkpoint-fingerprint"] += 1
             detail += "  (checkpoint fingerprints recomputed)"
@@ -2899,10 +2981,6 @@ DEVIATIONS.update({
     r"log/decision/batch_file_not_ported":
         "the Plan Approval questions of several units of work at once: upstream refuses the batch on its own "
         "shape or records it; focus refuses the flag by name, since it runs no Plan Approval yet",
-    r"log/checkpoint/action_(ask|approve|reject)_not_ported":
-        "a unit's Construction checkpoint asked of, approved or rejected: upstream asks the person, or reads their "
-        "answer to the question it kept and records the gate; focus keeps no protected question yet (slice 11), so "
-        "it reads and verifies the checkpoint only, and refuses each other action by name",
     r"log/checkpoint/verbs_not_ported":
         "a bolt started, completed, failed or aborted, its autonomy set, a swarm checkpoint, an event dispatched, "
         "a merge held or released: upstream runs the verb; focus runs `bolt checkpoint` only and refuses every "
@@ -5424,7 +5502,100 @@ def hook_checks():
     check_("record-human-turn/handoff_kept_by_picker", {**joined, "aidlc/.aidlc-sessions/s1.handoff.json": '{"from": "x"}'}, [pick("Q", "a", options=("a", "b"))])
     check_("record-human-turn/person_lines", {**joined, "aidlc/.aidlc-sessions/s1.person-lines": '{"work": "x", "lines": [], "said": []}'}, [turn("use postgres")])
     check_("record-human-turn/plan_challenge", {**joined, "aidlc/.aidlc-sessions/plan-approval/challenge-s1.json": '{"version": 1}'}, [turn("use postgres")])
-    check_("record-human-turn/protected_question", {**joined, "aidlc/.aidlc-sessions/plan-approval/protected-question-s2.json": '{"version": 1}'}, [turn("use postgres")])
+    # The protected question a chat asked keeps the person's reply and their words; a checkpoint question another chat
+    # asked moves to the chat that answers it, while nothing has answered it. Hand-made: `bolt checkpoint --action ask`
+    # mints them with a random challenge.
+    pa = "aidlc/.aidlc-sessions/plan-approval"
+    sha = lambda text: hashlib.sha256(text.encode()).hexdigest()
+    def pq(session="s1", target=None, kind="checkpoint-approval", challenge="a" * 32, file=None, **more):
+        target = {"kind": "unit", "unit": "auth", "checkpointKind": "unit", "fingerprint": "f" * 64} if target is None else target
+        body = {"kind": kind, "session": session, "target": target, **more.pop("prompt", {}), "version": 1, "challengeId": challenge,
+                "targetDigest": js_target_digest(target),
+                "options": [sha("approve"), sha("request changes")], **more}
+        return {f"{pa}/protected-question-{file or session}.json": json.dumps(body, indent=2) + "\n"}
+    def pr(session="s1", challenge="a" * 32, words="earlier", **more):
+        body = {"version": 1, "session": session, "challengeId": challenge, **more, "responseSha256": sha(words), "words": words}
+        return {f"{pa}/protected-question-response-{session}.json": json.dumps(body, indent=2) + "\n"}
+    asked_row = lambda *fields, unit="auth", kind="unit", fingerprint="f" * 64: block("DECISION_RECORDED", T(5), "**Stage**: code-generation",
+        "**Checkpoint**: Construction Unit Approval", f"**Unit**: {unit}", f"**Kind**: {kind}", f"**Fingerprint**: {fingerprint}", *fields)
+    gate_row = lambda event="GATE_APPROVED", unit="auth", checkpoint="construction-unit", fingerprint="f" * 64: block(event, T(6),
+        f"**Unit**: {unit}", "**Stage**: code-generation", f"**Checkpoint**: {checkpoint}", f"**Fingerprint**: {fingerprint}")
+    asked = lambda *rows, **files: created(audit=CREATED_AUDIT + "".join(rows), **binding(), **files)
+    check_("record-human-turn/protected_question", {**joined, **pq()}, [turn("Approve")])
+    check_("record-human-turn/protected_question_words", {**joined, **pq()}, [turn("  looks right, but rename the module  ")])
+    check_("record-human-turn/protected_question_change", {**joined, **pq()}, [turn("2"), turn("request changes (recommended)")])
+    check_("record-human-turn/protected_question_twice", {**joined, **pq()}, [turn("first thought"), turn("Approve")])
+    check_("record-human-turn/protected_question_earlier_reply", {**joined, **pq(), **pr()}, [turn("and this")])
+    check_("record-human-turn/protected_question_earlier_choice", {**joined, **pq(), **pr(choice="Approve", words="Approve")}, [turn("hmm")])
+    check_("record-human-turn/protected_question_empty_earlier", {**joined, **pq(), **pr(words="")}, [turn("and this")])
+    check_("record-human-turn/protected_question_other_challenge", {**joined, **pq(), **pr(challenge="b" * 32)}, [turn("and this")])
+    check_("record-human-turn/protected_question_bad_response", {**joined, **pq(), **pr(choice="Maybe")}, [turn("and this")])
+    check_("record-human-turn/protected_question_long", {**joined, **pq(), **pr(words="w" * 7990)}, [turn("x" * 20)])
+    check_("record-human-turn/protected_question_long_cut_in_a_pair", {**joined, **pq(), **pr(words="w" + chr(0x1F600) + "w" * 7990)}, [turn("x" * 7)])
+    check_("record-human-turn/protected_question_non_answer", {**joined, **pq()}, [turn("cancelled"), turn("No response.")])
+    check_("record-human-turn/protected_question_command", {**joined, **pq()}, [turn("/aidlc"), turn("skip plan approval?")])
+    check_("record-human-turn/protected_question_unattended", {**joined, **pq()}, [turn("Approve")], {"UNATTENDED": "1"})
+    check_("record-human-turn/protected_question_no_session", {**joined, **pq()}, [["record-human-turn", json.dumps({"hook_event_name": "UserPromptSubmit", "prompt": "Approve"})]])
+    for name, more in [("version", {"version": 2}), ("kind", {"kind": "plan"}), ("challenge", {"challengeId": "A" * 32}),
+                       ("short_challenge", {"challengeId": "a" * 31}), ("digest", {"targetDigest": "0" * 64}),
+                       ("options", {"options": [sha("request changes"), sha("approve")]}), ("one_option", {"options": [sha("approve")]}), ("first_option", {"options": [sha("approve it"), sha("request changes")]}),
+                       ("prompt_null", {"promptDigest": None}), ("prompt_short", {"promptDigest": "a" * 63}), ("session", {"session": "s9", "file": "s1"})]:
+        check_(f"record-human-turn/protected_question_bad_{name}", {**joined, **pq(**more)}, [turn("Approve")])
+    check_("record-human-turn/protected_question_bad_target", {**joined, **pq(target=[1])}, [turn("Approve")])
+    check_("record-human-turn/protected_question_not_json", {**joined, f"{pa}/protected-question-s1.json": "{nope"}, [turn("Approve")])
+    check_("record-human-turn/protected_question_target_order", {**joined, **pq(target={"z": 1, "a": {"y": [2, 1], "b": "é"}, "10": 0, "2": None})}, [turn("Approve")])
+    check_("record-human-turn/protected_question_replied", {**joined, **pq(replied=True)}, [turn("Approve")])
+    check_("record-human-turn/protected_question_plan_challenge_elsewhere", {**joined, **pq(), f"{pa}/challenge-s2.json": "{}"}, [turn("Approve")])
+    # A question shown in the picker: its own text, or a pick of its choices, answers it; another picker does not.
+    prompt = {"prompt": {"promptDigest": sha("Approve the auth unit?")}}
+    check_("record-human-turn/protected_picker_own_text", {**joined, **pq(**prompt)}, [pick("Approve the auth unit?", "Approve")])
+    check_("record-human-turn/protected_picker_own_text_words", {**joined, **pq(**prompt)}, [pick("Approve the auth unit?", "rename it first")])
+    check_("record-human-turn/protected_picker_reworded", {**joined, **pq(**prompt)}, [pick("Is the auth unit good?", "Request Changes")])
+    check_("record-human-turn/protected_picker_reworded_words", {**joined, **pq(**prompt)}, [pick("Is the auth unit good?", "rename it")])
+    check_("record-human-turn/protected_picker_other_choices", {**joined, **pq(**prompt)}, [pick("Approve the auth unit?", "Yes", options=("Yes", "No"))])
+    check_("record-human-turn/protected_picker_third_choice", {**joined, **pq(**prompt)}, [pick("Is the auth unit good?", "Approve", options=("Approve", "Request Changes", "Later"))])
+    check_("record-human-turn/protected_picker_recommended", {**joined, **pq(**prompt)}, [pick("Is it good?", "Approve (Recommended)", options=("Approve (Recommended)", "Request Changes"))])
+    check_("record-human-turn/protected_picker_several", {**joined, **pq(**prompt)}, [["record-human-turn", payload(hook_event_name="PostToolUse", tool_name="AskUserQuestion",
+        tool_input={"questions": [{"question": "Approve the auth unit?", "multiSelect": True, "options": [{"label": "Approve"}, {"label": "Request Changes"}]}]},
+        tool_response={"answers": {"Approve the auth unit?": ["Approve", "Request Changes"]}})]])
+    check_("record-human-turn/protected_picker_one_choice", {**joined, **pq(**prompt)}, [pick("Is it good?", "Approve", options=("Approve",))])
+    check_("record-human-turn/protected_picker_choice_twice", {**joined, **pq(**prompt)}, [pick("Is it good?", "Approve", options=("Approve", "approve", "Request Changes"))])
+    check_("record-human-turn/protected_picker_no_prompt", {**joined, **pq()}, [pick("Anything?", "Yes", options=("Yes", "No"))])
+    # A checkpoint question another chat asked: the newest question, while nothing answered it.
+    check_("record-human-turn/protected_elsewhere", asked(asked_row(), **pq("s2")), [turn("Approve")])
+    check_("record-human-turn/protected_elsewhere_with_reply", asked(asked_row(), **pq("s2"), **pr("s2")), [turn("and approve")])
+    check_("record-human-turn/protected_elsewhere_reply_of_another", asked(asked_row(), **pq("s2"), **pr("s2", challenge="b" * 32)), [turn("Approve")])
+    check_("record-human-turn/protected_elsewhere_two", asked(asked_row(), **pq("s2"), **pq("s3", challenge="c" * 32), **pr("s3", challenge="c" * 32)), [turn("Approve")])
+    check_("record-human-turn/protected_elsewhere_two_unreplied", asked(asked_row(), **pq("s3", challenge="c" * 32), **pq("s2")), [turn("Approve")])
+    check_("record-human-turn/protected_elsewhere_non_answer", asked(asked_row(), **pq("s2")), [turn("cancel")])
+    check_("record-human-turn/protected_elsewhere_no_row", asked(**pq("s2")), [turn("Approve")])
+    check_("record-human-turn/protected_elsewhere_answered", asked(asked_row(), gate_row(), **pq("s2")), [turn("Approve")])
+    check_("record-human-turn/protected_elsewhere_rejected", asked(asked_row(), gate_row("GATE_REJECTED"), **pq("s2")), [turn("Approve")])
+    check_("record-human-turn/protected_elsewhere_other_gate", asked(asked_row(), gate_row(unit="billing"), **pq("s2")), [turn("Approve")])
+    check_("record-human-turn/protected_elsewhere_skeleton_gate", asked(asked_row(), gate_row(checkpoint="walking-skeleton"), **pq("s2")), [turn("Approve")])
+    check_("record-human-turn/protected_elsewhere_closed", asked(asked_row(), block("QUESTION_ANSWERED", T(6), "**Stage**: code-generation"), **pq("s2")), [turn("Approve")])
+    check_("record-human-turn/protected_elsewhere_closed_other_stage", asked(asked_row(), block("QUESTION_ANSWERED", T(6), "**Stage**: intent-capture"), **pq("s2")), [turn("Approve")])
+    check_("record-human-turn/protected_elsewhere_newer_question", asked(asked_row(), block("DECISION_RECORDED", T(6), "**Stage**: code-generation", "**Checkpoint**: other"), **pq("s2")), [turn("Approve")])
+    check_("record-human-turn/protected_elsewhere_other_unit", asked(asked_row(unit="billing"), **pq("s2")), [turn("Approve")])
+    check_("record-human-turn/protected_elsewhere_other_kind", asked(asked_row(kind="skeleton"), **pq("s2")), [turn("Approve")])
+    check_("record-human-turn/protected_elsewhere_other_fingerprint", asked(asked_row(fingerprint="e" * 64), **pq("s2")), [turn("Approve")])
+    check_("record-human-turn/protected_elsewhere_no_fingerprint", asked(block("DECISION_RECORDED", T(5), "**Stage**: code-generation", "**Checkpoint**: Construction Unit Approval",
+        "**Unit**: auth", "**Kind**: unit"), **pq("s2", target={"kind": "unit", "unit": "auth", "checkpointKind": "unit", "fingerprint": None})), [turn("Approve")])
+    check_("record-human-turn/protected_elsewhere_other_target_kind", asked(asked_row(), **pq("s2", target={"kind": "batch", "unit": "auth", "checkpointKind": "unit", "fingerprint": "f" * 64})), [turn("Approve")])
+    check_("record-human-turn/protected_elsewhere_policy", asked(asked_row(), **pq("s2", kind="verification-command")), [turn("Approve")])
+    check_("record-human-turn/protected_elsewhere_malformed", asked(asked_row(), **pq("s2", version=2)), [turn("Approve")])
+    check_("record-human-turn/protected_elsewhere_misnamed", asked(asked_row(), **{f"{pa}/protected-question-zz.json": pq("s2")[f"{pa}/protected-question-s2.json"]}), [turn("Approve")])
+    batch = {"kind": "batch", "batch": 2, "units": ["auth", "billing"], "fingerprint": "f" * 64}
+    batch_row = lambda number="2": block("DECISION_RECORDED", T(5), "**Stage**: code-generation", "**Checkpoint**: Swarm Batch Approval",
+                                         f"**Batch number**: {number}", f"**Fingerprint**: {'f' * 64}")
+    check_("record-human-turn/protected_elsewhere_batch", asked(batch_row(), **pq("s2", target=batch)), [turn("Approve")])
+    check_("record-human-turn/protected_elsewhere_other_batch", asked(batch_row("3"), **pq("s2", target=batch)), [turn("Approve")])
+    check_("record-human-turn/protected_elsewhere_batch_answered", asked(batch_row(), block("GATE_APPROVED", T(6), "**Stage**: code-generation",
+        "**Checkpoint**: swarm-batch", "**Batch number**: 2", f"**Fingerprint**: {'f' * 64}"), **pq("s2", target=batch)), [turn("Approve")])
+    check_("record-human-turn/protected_elsewhere_plan_there", asked(asked_row(), **pq("s2"), **{f"{pa}/challenge-s2.json": "{}"}), [turn("Approve")])
+    check_("record-human-turn/protected_elsewhere_session_named_twice", asked(asked_row(), **pq("s2"), **pq("s2", file="s3", challenge="c" * 32)), [turn("Approve")])
+    check_("record-human-turn/protected_elsewhere_own_plan", asked(asked_row(), **pq("s2"), **{f"{pa}/challenge-s1.json": "{}"}), [turn("Approve")])
+    check_("record-human-turn/legacy_recovery", {**joined, f"{pa}/legacy-recovery-s1.json": "{}"}, [turn("use postgres")])
     check_("record-human-turn/directive_marker", {**joined, f"{engine}/active-directive.json": '{"version": 2, "kind": "ask"}'}, [turn("use postgres")])
     # A review asked for and with no verdict when the person writes: the agent hears to run `next` first. The receipts
     # say whether it still waits (a request the work went past, or one whose verdict stands, is nobody's to note).
@@ -5650,9 +5821,9 @@ DEVIATIONS.update({
     "hook/record-human-turn/override_phrase":
         "the plan approval break-glass line: upstream records the override request for the answer to pair with "
         "(plan approval, 4e); focus refuses the turn by name (exit 1)",
-    r"hook/record-human-turn/(person_lines|plan_challenge|protected_question)":
+    r"hook/record-human-turn/(person_lines|plan_challenge|legacy_recovery|protected_elsewhere_own_plan)":
         "a record of a later slice beside the turn's own: the lines queued for the person, this chat's plan "
-        "approval challenge, a protected question any chat asked (4e); upstream carries or answers it and goes on; "
+        "approval challenge or its legacy recovery (slice 11); upstream carries or answers it and goes on; "
         "focus refuses the turn by name while it is there",
     "hook/review-freeze/per_unit_of_a_team":
         "a unit's document held by the unit's review where a team owns the units: upstream refuses the write with "
@@ -7517,9 +7688,82 @@ def log_checks():
     check_("checkpoint/verify_proof_behind_a_link", coded(with_command("true")), [*reviewed_auth, completed, authorized("true"), verify()],
            edits=[lambda tree: (os.makedirs(tree.path(f"{CREATED_DIR}/.aidlc-construction-checkpoints"), exist_ok=True), os.makedirs(tree.path("elsewhere"), exist_ok=True),
                                 os.symlink(tree.path("elsewhere"), tree.path(f"{CREATED_DIR}/.aidlc-construction-checkpoints/auth")))])
-    # (What runs no further than the status yet: the checkpoint's other actions and the bolt's other verbs.)
-    for action in ("ask", "approve", "reject"):
-        check_(f"checkpoint/action_{action}_not_ported", coded(only_code), [*reviewed_auth, completed, ck("auth", "--action", action)])
+    # --- The person's decision: the question asked, their reply kept by the human-turn hook, the gate recorded ------
+    bound = {"aidlc/.aidlc-sessions/s1.binding.json": json.dumps({"space": "default", "intent": "260105-add-login", "boundAt": "2026-01-05T10:00:00Z", "source": "create"})}
+    said = lambda text, session="s1": ["@hook", "record-human-turn", json.dumps({"session_id": session, "hook_event_name": "UserPromptSubmit", "prompt": text})]
+    picked = lambda question, answer: ["@hook", "record-human-turn", json.dumps({"session_id": "s1", "hook_event_name": "PostToolUse", "tool_name": "AskUserQuestion",
+        "tool_input": {"questions": [{"question": question, "options": [{"label": "Approve"}, {"label": "Request Changes"}]}]}, "tool_response": {"answers": {question: answer}}})]
+    ask = lambda *more, session="s1": ck("auth", "--action", "ask", *(("--session", session) if session else ()), *more)
+    approve = lambda *more, session="s1": ck("auth", "--action", "approve", "--user-input", "Approve", *(("--session", session) if session else ()), *more)
+    reject = lambda *more, session="s1": ck("auth", "--action", "reject", *(("--session", session) if session else ()), *more)
+    verified_code = lambda state=only_code, **more: coded(with_command("true", state), **bound, **more)
+    ready_to_ask = [*reviewed_auth, completed, authorized("true"), verify()]
+    # (Not the checkpoint after a rejection: the rejection is the stage's new run floor, named by the time it was
+    # written, which the fingerprint covers.)
+    check_("checkpoint/ask_then_approved", verified_code(), [*ready_to_ask, ask(), said("Approve"), approve(), ck(), approve()])
+    check_("checkpoint/ask_then_approved_in_words", verified_code(), [*ready_to_ask, ask(), said("  looks right to me  "), said("ship it"), approve(), ck()])
+    check_("checkpoint/ask_then_approved_by_picker", verified_code(), [*ready_to_ask, ask(), picked("Approve the auth unit?", "Approve"), approve()])
+    check_("checkpoint/ask_then_approved_plain", verified_code(), [*ready_to_ask, ask(), said("Approve"), ck("auth", "--action", "approve", "--session", "s1"), ck()])
+    check_("checkpoint/ask_then_rejected_in_words", verified_code(), [*ready_to_ask, ask(), said("Request Changes"), said("rename the login module\nand test it"), reject()])
+    check_("checkpoint/ask_then_rejected_with_reason", verified_code(), [*ready_to_ask, ask(), said("2"), reject("--reason", "  split the module  ")])
+    check_("checkpoint/ask_then_rejected_no_reason", verified_code(), [*ready_to_ask, ask(), said("Request Changes"), reject(), reject("--reason", "cancel"),
+                                                                       reject("--reason", "the rejection was made by the agent"), reject("--reason", "x" * 8193), reject("--reason", "a\u2028b")])
+    # (A command that fails writes its own row, whose command line each engine spells its own way: the person's
+    # turns come before it, so the offsets their words are kept at are the same.)
+    check_("checkpoint/ask_then_other_choice", verified_code(), [*ready_to_ask, ask(), said("Request Changes"), approve()])
+    check_("checkpoint/ask_then_other_choice_then_changed", verified_code(), [*ready_to_ask, ask(), said("Request Changes"), said("Approve"), reject("--reason", "x"), approve()])
+    check_("checkpoint/ask_no_reply", verified_code(), [*ready_to_ask, ask(), said("cancelled"), approve(), reject("--reason", "x")])
+    check_("checkpoint/ask_no_question", verified_code(), [*ready_to_ask, approve(), reject("--reason", "x")])
+    check_("checkpoint/ask_other_session", verified_code(), [*ready_to_ask, ask(), said("Approve"), approve(session="s2"), reject("--reason", "x", session="s2")])
+    check_("checkpoint/ask_then_moved", verified_code(), [*ready_to_ask, ask(), said("Approve"), ["@write", "src/auth/new.ts", "x\n"], approve(), reject("--reason", "x")])
+    check_("checkpoint/ask_then_verified_again", verified_code(), [*ready_to_ask, ask(), said("Approve"), verify(), approve()])
+    check_("checkpoint/ask_twice", verified_code(), [*ready_to_ask, ask(), said("Approve"), ask(), said("Approve"), approve()])
+    check_("checkpoint/ask_twice_unanswered", verified_code(), [*ready_to_ask, ask(), said("Approve"), ask(), approve()])
+    check_("checkpoint/ask_in_another_chat", verified_code(), [*ready_to_ask, ask(session="s2"), said("Approve"), approve(), ck()])
+    check_("checkpoint/ask_in_another_chat_answered_there", verified_code(), [*ready_to_ask, ask(session="s2"), said("Approve", "s2"), said("Approve"), approve(session="s2")])
+    check_("checkpoint/ask_skeleton", verified_code(), [*reviewed_auth, completed, authorized("true"), verify("auth", "--kind", "skeleton"),
+                                                        ck("auth", "--action", "ask", "--kind", "skeleton", "--session", "s1"), said("Approve"), approve(),
+                                                        ck("auth", "--action", "approve", "--kind", "skeleton", "--user-input", "Approve", "--session", "s1"), ck("auth", "--kind", "skeleton")])
+    check_("checkpoint/ask_not_verified", verified_code(), [*reviewed_auth, completed, authorized("true"), ask(), approve(), reject("--reason", "x")])
+    check_("checkpoint/ask_not_ready", verified_code(coding), [*reviewed_auth, authorized("true"), ask(), approve(), reject("--reason", "x")])
+    check_("checkpoint/ask_disabled", verified_code(only_code.replace("- **Construction Checkpoints**: enabled", "- **Construction Checkpoints**: disabled")),
+           [*ready_to_ask, ask(), approve(), reject("--reason", "x")])
+    check_("checkpoint/ask_no_session", verified_code(), [*ready_to_ask, ask(session=None), ck("auth", "--action", "ask", "--session", "  "), reject(session=None),
+                                                          approve(session=None), ck("auth", "--action", "approve")])
+    check_("checkpoint/ask_odd_session", verified_code(), [*ready_to_ask, ask(session=" s1 "), said("Approve"), approve(session=" s1 "), ask(session="///")])
+    # (Words the person typed while the unit's review ran, before the question: they are its reply.)
+    check_("checkpoint/ask_after_words_during_the_review", verified_code(),
+           [authorized("true"), code_asks(1), said("approve it once the review is in"), said("cancel"), writes(unit_review()), code_says(1), completed, verify(), ask(), approve(), ck()])
+    check_("checkpoint/ask_after_a_pick_during_the_review", verified_code(),
+           [authorized("true"), code_asks(1), said("Request Changes"), writes(unit_review()), code_says(1), completed, verify(), ask(), approve(), reject()])
+    check_("checkpoint/ask_after_words_before_the_review", verified_code(),
+           [said("approve it"), authorized("true"), code_asks(1), writes(unit_review()), code_says(1), completed, verify(), ask(), approve()])
+    check_("checkpoint/ask_after_words_answering_another_question", verified_code(),
+           [code_asks(1), said("use postgres"), authorized("true"), said("Approve"), writes(unit_review()), code_says(1), completed, verify(), ask(), approve()])
+    check_("checkpoint/ask_after_a_question_left_open", verified_code(),
+           [authorized("true"), code_asks(1), ["@append", CREATED_SHARD, block("DECISION_RECORDED", T(45), "**Stage**: code-generation", "**Decision**: Learnings?")],
+            said("Approve"), writes(unit_review()), code_says(1), completed, verify(), ask()])
+    question = lambda minute, text: ["@append", CREATED_SHARD, block("DECISION_RECORDED", T(minute), "**Stage**: code-generation", f"**Decision**: {text}")]
+    answered = lambda minute: ["@append", CREATED_SHARD, block("QUESTION_ANSWERED", T(minute), "**Stage**: code-generation", "**Details**: x")]
+    check_("checkpoint/ask_after_words_then_a_question_left_open", verified_code(),
+           [authorized("true"), code_asks(1), said("Approve"), question(45, "Learnings?"), writes(unit_review()), code_says(1), completed, verify(), ask()])
+    check_("checkpoint/ask_after_words_and_two_questions", verified_code(),
+           [authorized("true"), code_asks(1), said("Approve"), question(45, "Learnings?"), said("none"), answered(46), question(47, "More?"), said("no"),
+            answered(48), said("also this"), writes(unit_review()), code_says(1), completed, verify(), ask(), approve()])
+    check_("checkpoint/ask_after_words_then_another_units_review", verified_code(**manifest_of("api", "src/web/"), **code_outputs("api")),
+           [authorized("true"), code_asks(1), said("Approve"), writes(unit_review()), code_says(1), code_asks(1, "api"), completed, verify(), ask(), approve()])
+    # (Under a policy that accepts changes, a change after the question is said once, with the approval.)
+    check_("checkpoint/ask_then_changed_accepted", verified_code(),
+           [*ready_to_ask, ask(), said("Approve"), ["@write", f"{CREATED_DIR}/construction/auth/code-generation/code-summary.md", "# changed\n"], verify(), ask(), said("Approve"), approve(), ck()])
+    # (Under the autonomous mode the unit's checkpoint needs no person: approved with no question, unless the
+    # conductor reports a reply, which then needs the question.)
+    granted = ["@append", CREATED_SHARD, block("AUTONOMY_MODE_SET", T(7), "**Mode**: autonomous")]
+    autonomous_code = only_code.replace("- **Construction Checkpoints**: enabled", "- **Construction Checkpoints**: enabled\n- **Construction Autonomy Mode**: autonomous")
+    check_("checkpoint/ask_autonomous", verified_code(autonomous_code), [granted, *ready_to_ask, ck("auth", "--action", "approve"), ck(), ck("auth", "--action", "approve")])
+    check_("checkpoint/ask_autonomous_with_a_reply", verified_code(autonomous_code), [granted, *ready_to_ask, ask(), said("Approve"), approve(), ck()])
+    check_("checkpoint/ask_autonomous_with_a_reply_unasked", verified_code(autonomous_code), [granted, *ready_to_ask, approve()])
+    check_("checkpoint/ask_over_unfinished_review", coded(with_command("true"), **bound),
+           [code_asks(1), completed, authorized("true"), person_spoke, verify("auth", "--over-unfinished-review"), approve(), ck(), approve()])
     check_("checkpoint/verbs_not_ported", coded(), [["@bolt", verb, "--unit", "auth"] for verb in ("start", "complete", "fail", "abort", "set-autonomy", "swarm-checkpoint",
                                                                                                "dispatch-event", "hold-merge", "release-merge")])
     check_("checkpoint/status_flags", coded(), [["@bolt", "checkpoint"], ck("auth", "--kind", "nope"), ck("auth", "--kind"), ck("auth", "--action", "status", "--check-cmd", "npm test"),

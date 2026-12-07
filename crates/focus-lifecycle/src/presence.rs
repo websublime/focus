@@ -901,6 +901,93 @@ pub fn latest_person_turn_words(wf: &Workflow) -> Option<String> {
         .map(|(_, text)| text)
 }
 
+/// `GATE_WORDS_SPENT_BY`: rows after which earlier words answer nothing.
+const GATE_WORDS_SPENT_BY: [&str; 4] = [
+    "STAGE_AWAITING_APPROVAL",
+    "GATE_APPROVED",
+    "GATE_REJECTED",
+    "WORKFLOW_COMPLETED",
+];
+
+/// `gateWordsSinceUnitReview`: the messages this chat's person typed while
+/// a unit's review ran, before its checkpoint question was asked: after the
+/// unit's newest review request at one of `stages` (and after the answer to
+/// any question asked before it), up to the first question asked since,
+/// whose reply is its own. In order, leaving out non-answers. `None` when
+/// this clone's record has no review request for the unit, a question asked
+/// since is still unanswered, nothing was typed then, or a message typed
+/// since was not kept.
+#[must_use]
+pub fn gate_words_since_unit_review(
+    wf: &Workflow,
+    session: &str,
+    unit: &str,
+    stages: &[String],
+) -> Option<Vec<String>> {
+    let record = read_gate_words_of(wf, session)?;
+    if record.messages.is_empty() {
+        return None;
+    }
+    let (content, relative) = own_shard(wf)?;
+    if relative != record.shard {
+        return None;
+    }
+    let separator = re::compile(r"\r?\n---\r?\n", "g");
+    let mut ends: Vec<(usize, usize)> = separator
+        .find_iter(&content)
+        .map(|found| (found.range().start, found.range().end))
+        .collect();
+    ends.push((content.len(), content.len()));
+    let (mut from, mut until, mut open) = (None::<usize>, None::<usize>, false);
+    let mut start = 0;
+    for (end, next) in ends {
+        let block = content[start..end].replace("\r\n", "\n");
+        let event = block_field(&block, "Event");
+        let asks = matches!(
+            event,
+            Some("DECISION_RECORDED" | "STAGE_AWAITING_APPROVAL" | "QUESTION_UNANSWERED")
+        );
+        let answers = event.is_some_and(|event| {
+            !asks && (answered_by(event) || GATE_WORDS_SPENT_BY.contains(&event))
+        });
+        if event == Some("REVIEW_REQUESTED")
+            && block_field(&block, "Unit") == Some(unit)
+            && stages
+                .iter()
+                .any(|stage| stage == block_field(&block, "Stage").unwrap_or(""))
+        {
+            from = Some(start);
+            until = None;
+            open = false;
+        } else if from.is_some() && asks {
+            until = until.or(Some(start));
+            open = true;
+        } else if from.is_some() && answers {
+            // Before any question here, an answer is to one asked before the
+            // review: what was typed until then was its reply.
+            if until.is_none() {
+                from = Some(start);
+            }
+            open = false;
+        }
+        start = next;
+    }
+    let floor = from? as u64;
+    if open || record.dropped > floor {
+        return None;
+    }
+    let ceiling = until.map_or(u64::MAX, |until| until as u64);
+    let words: Vec<String> = record
+        .messages
+        .into_iter()
+        .filter(|(offset, text)| {
+            *offset > floor && *offset <= ceiling && !crate::reply::is_non_answer(Some(text))
+        })
+        .map(|(_, text)| text)
+        .collect();
+    (!words.is_empty()).then_some(words)
+}
+
 /// `pickerAnswerNote`: where the person's latest turn was a reply in a
 /// question box, the note an answer gets when none of their picks carried
 /// it: the agent logged a choice they never saw, or one they did not pick.

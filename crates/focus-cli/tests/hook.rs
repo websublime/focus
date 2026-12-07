@@ -3205,7 +3205,8 @@ fn a_retired_policy_field_is_renamed_on_the_persons_turn() {
 /// Deliberate deviation. What this slice leaves for later is refused by
 /// name before anything is written: a typed guard switch (the config
 /// setter's), a `/focus` line with words (the orchestrator's parser), the
-/// break-glass phrase and the plan approval records (4e), the directive
+/// break-glass phrase and the plan approval records (4e: the challenge and
+/// its legacy recovery), the directive
 /// marker's asks and a review awaiting its verdict (M5), the lines queued
 /// for the person.
 #[test]
@@ -3246,9 +3247,9 @@ fn what_the_turn_does_not_read_yet_is_refused_by_name() {
             "is the plan approval challenge this chat must answer",
         ),
         (
-            "focus/.focus-sessions/plan-approval/protected-question-s2.json",
+            "focus/.focus-sessions/plan-approval/legacy-recovery-s1.json",
             "{}",
-            "is a protected question a chat asked",
+            "is the legacy plan approval recovery this chat may answer",
         ),
     ] {
         let root = project("turn-later-record");

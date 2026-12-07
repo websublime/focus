@@ -225,6 +225,8 @@ fn normalise_audit(text: &str, root: &Path) -> String {
     );
     // A review's two commands, in a sentence and as a value of their own.
     text = text.replace("focus engine log review ", "<cli> log review ");
+    // The bolt tool named in a sentence the agent runs next.
+    text = text.replace("focus engine bolt ", "<cli> bolt ");
     text = replace_all(
         &text,
         r"^(runtime (?:read|summary): )[^\n]* at line \d+ column \d+$",
@@ -1128,14 +1130,76 @@ fn replay_audit(check: &Value, root: &Path) -> BTreeMap<String, String> {
         if before.get(rel) == after.get(rel) {
             continue;
         }
-        let text = after.get(rel).map(|text| normalise_audit(text, root));
+        let text = after
+            .get(rel)
+            .map(|text| settled_target_digest(&normalise_audit(text, root)));
         let (shown, text) = minted(rel, text);
         actual.insert(shown, text.unwrap_or_else(|| "<removed>".to_owned()));
     }
-    placeholder_messages(settle_authorization_ids(
+    placeholder_messages(settle_challenge_ids(settle_authorization_ids(
         root,
         settle_guard_series(settle_brief_digests(root, settle_review_ids(root, actual))),
-    ))
+    )))
+}
+
+/// The recorder's `settled_target_digest`: a protected question's
+/// `targetDigest` is written `<target-digest>` when it is the digest of the
+/// file's own target.
+fn settled_target_digest(text: &str) -> String {
+    let Some(target) = serde_json::from_str::<Value>(text)
+        .ok()
+        .and_then(|question| question.get("target").cloned())
+    else {
+        return text.to_owned();
+    };
+    let own = focus_lifecycle::protected::target_digest(&target);
+    text.replace(
+        &format!("\"targetDigest\": \"{own}\""),
+        "\"targetDigest\": \"<target-digest>\"",
+    )
+}
+
+/// The recorder's `settle_challenge_ids`: each challenge a protected
+/// question carries is written `<challenge-N>`, in the order each is first
+/// written (standard output first, then each file by name).
+fn settle_challenge_ids(mut actual: BTreeMap<String, String>) -> BTreeMap<String, String> {
+    let pattern = r#"("challengeId": ")([0-9a-f]{32})(")"#;
+    let printed = ["stdout", "stderr"];
+    let mut ordered: Vec<String> = printed
+        .iter()
+        .filter(|key| actual.contains_key(**key))
+        .map(|key| (*key).to_owned())
+        .collect();
+    ordered.extend(
+        actual
+            .keys()
+            .filter(|key| !printed.contains(&key.as_str()))
+            .cloned(),
+    );
+    let mut names: Vec<String> = Vec::new();
+    for key in &ordered {
+        let regex = regress::Regex::with_flags(pattern, "m").unwrap();
+        for found in regex.find_iter(&actual[key]) {
+            let id = group(&found, &actual[key], 2).to_owned();
+            if !names.contains(&id) {
+                names.push(id);
+            }
+        }
+    }
+    for key in ordered {
+        let text = replace_all(&actual[&key], pattern, |found, text| {
+            let id = group(found, text, 2);
+            let at = names.iter().position(|known| known == id).unwrap_or(0);
+            format!(
+                "{}<challenge-{}>{}",
+                group(found, text, 1),
+                at + 1,
+                group(found, text, 3)
+            )
+        });
+        actual.insert(key, text);
+    }
+    actual
 }
 
 /// The recorder's `settle_brief_digests`: a brief kept at a gate is named

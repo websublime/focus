@@ -686,6 +686,10 @@ pub(crate) struct Snapshot {
     /// The stages whose unfinished review the person let the unit go on
     /// without.
     pub waived_stages: Vec<String>,
+    /// `approvedEvidence`: each stage's artifact and source digests (and its
+    /// files, when few enough), as JSON: what the person is shown when asked,
+    /// and what an approval keeps.
+    pub approved_evidence: String,
 }
 
 /// `snapshot`: `loadConstructionEvidence` and the checkpoint read over it.
@@ -1600,7 +1604,8 @@ pub(crate) fn snapshot(
     if asked.is_some() && !approved {
         out.insert("asked".into(), true.into());
     }
-    let _ = approved_evidence;
+    let approved_evidence =
+        json::stringify(&Value::Object(approved_evidence.into_iter().collect()));
     let over_allowed = rereview_unfinished && unfinished_may_go_on && over_allowed();
     Ok(Snapshot {
         result: Value::Object(out),
@@ -1610,6 +1615,7 @@ pub(crate) fn snapshot(
         accepted,
         over_allowed,
         waived_stages: not_finished,
+        approved_evidence,
     })
 }
 

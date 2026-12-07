@@ -32,6 +32,7 @@ use focus_guards::typed_switch::{
 use focus_guards::workflow::Guards;
 use focus_js::text::{len_utf16, slice_utf16_written, trim};
 use focus_js::{EngineError, json as js_json, re};
+use focus_lifecycle::protected::{self, Picker};
 use focus_lifecycle::reply::strip_recommended_decorator;
 use focus_lifecycle::workflow::Workflow;
 use focus_state::fields::get_field;
@@ -245,15 +246,13 @@ fn refuse_later_records(
                     challenge.display()
                 )));
             }
-        }
-    }
-    if let Ok(entries) = std::fs::read_dir(sessions.join("plan-approval")) {
-        for entry in entries.flatten() {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            if name.starts_with("protected-question-") && name.ends_with(".json") {
+            let recovery = sessions
+                .join("plan-approval")
+                .join(format!("legacy-recovery-{segment}.json"));
+            if recovery.exists() {
                 return Err(EngineError::new(format!(
-                    "{} is a protected question a chat asked (a checkpoint, a verification command, a policy), which this turn may answer: Focus does not read protected questions yet.",
-                    entry.path().display()
+                    "{} is the legacy plan approval recovery this chat may answer, which this turn would answer: Focus does not read legacy plan approval recoveries.",
+                    recovery.display()
                 )));
             }
         }
@@ -836,6 +835,24 @@ pub fn run(input: &str, layout: &Layout) -> Outcome {
                     Err(err) if is_refusal(&err) => return Err(err),
                     _ => {}
                 }
+            }
+            // The question this chat asked (a checkpoint, a verification
+            // command, a policy), or the checkpoint question another chat
+            // asked, keeps that the person replied and their exact words.
+            // Nothing here reads meaning into them.
+            if !turn.session.is_empty() && !turn.human_response_text.is_empty() && !not_a_reply {
+                let picker = turn.picker.as_ref().map(|picker| Picker {
+                    options: picker.options.as_deref(),
+                    several_picks: picker.several_picks,
+                });
+                protected::record_human_response(
+                    wf,
+                    &held,
+                    &turn.session,
+                    &turn.human_response_text,
+                    turn.question_text.as_deref(),
+                    picker.as_ref(),
+                )?;
             }
             // What the question box carried back goes on the record,
             // question by question. It decides nothing and spends no turn.

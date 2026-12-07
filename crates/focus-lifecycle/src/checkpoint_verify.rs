@@ -86,7 +86,7 @@ fn with_notices(result: Value, notices: Vec<Value>) -> Value {
 
 /// `locked`: the workspace's lock, over the piece of work selected when the
 /// command began.
-fn locked<T>(
+pub(crate) fn locked<T>(
     wf: &Workflow,
     purpose: &str,
     body: impl FnOnce(&WorkspaceLock) -> Result<T>,
@@ -110,7 +110,7 @@ fn active_record(wf: &Workflow) -> Option<std::path::PathBuf> {
 
 /// `requireReady`: a checkpoint that is not ready refuses, with the step
 /// that finishes it.
-fn require_ready(wf: &Workflow, current: &Snapshot) -> Result<()> {
+pub(crate) fn require_ready(wf: &Workflow, current: &Snapshot) -> Result<()> {
     let result = &current.result;
     if result.get("ready") == Some(&Value::Bool(true)) {
         return Ok(());

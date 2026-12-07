@@ -98,21 +98,45 @@ fn refusal(root: &Path, args: &[&str]) -> String {
     parsed["error"].as_str().unwrap().to_owned()
 }
 
-/// Deliberate deviation. The checkpoint's question and the person's answer
-/// to it: upstream keeps a protected question, reads the person's answer to
-/// it and records the gate. Focus keeps no protected question yet (slice
-/// 11): it reads and verifies the checkpoint, and refuses each other action
-/// by name.
+/// The checkpoint's question is asked only of a verified checkpoint, and
+/// the person's answer is recorded only against the question they were
+/// asked: before either, each action refuses with the step that comes first.
 #[test]
-fn the_checkpoints_other_actions_are_refused_by_name() {
+fn the_checkpoints_decision_waits_for_its_question() {
     let root = project("actions", STATE);
-    for action in ["ask", "approve", "reject"] {
-        assert_eq!(
-            refusal(&root, &["checkpoint", "--unit", "auth", "--action", action]),
-            format!(
-                "bolt checkpoint --action {action} is not ported to Focus yet: only --action status and verify run."
-            )
+    let ask = refusal(
+        &root,
+        &[
+            "checkpoint",
+            "--unit",
+            "auth",
+            "--action",
+            "ask",
+            "--session",
+            "s1",
+        ],
+    );
+    assert!(
+        ask.starts_with("Verify the current Construction checkpoint first")
+            || ask.starts_with("Construction checkpoints are not enabled"),
+        "{ask}"
+    );
+    for action in ["approve", "reject"] {
+        let said = refusal(
+            &root,
+            &[
+                "checkpoint",
+                "--unit",
+                "auth",
+                "--action",
+                action,
+                "--user-input",
+                "x",
+                "--session",
+                "s1",
+            ],
         );
+        assert!(!said.contains("not ported"), "{said}");
     }
     let _ = fs::remove_dir_all(root);
 }
@@ -135,9 +159,7 @@ fn the_bolts_other_verbs_are_refused_by_name() {
     ] {
         assert_eq!(
             refusal(&root, &[verb, "--unit", "auth"]),
-            format!(
-                "bolt {verb} is not ported to Focus yet: only `bolt checkpoint --action status` and `--action verify` run."
-            )
+            format!("bolt {verb} is not ported to Focus yet: only `bolt checkpoint` runs.")
         );
     }
     let _ = fs::remove_dir_all(root);
