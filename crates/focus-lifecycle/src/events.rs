@@ -146,14 +146,14 @@ const DECISION_CLOSING_EVENTS: [&str; 5] = [
 const DECISION_GATE_ANSWER_EVENTS: [&str; 2] = ["GATE_APPROVED", "GATE_REJECTED"];
 
 /// `DECISION_PAIRING_EVENTS`: every event a decision reader looks at.
-fn is_pairing_event(event: &str) -> bool {
+pub(crate) fn is_pairing_event(event: &str) -> bool {
     event == "DECISION_RECORDED"
         || DECISION_CLOSING_EVENTS.contains(&event)
         || DECISION_GATE_ANSWER_EVENTS.contains(&event)
 }
 
 /// `decisionAnsweredBy`: whether `event` closes the open decision.
-fn decision_answered_by(open: Option<&str>, event: &str, block: &str) -> bool {
+pub(crate) fn decision_answered_by(open: Option<&str>, event: &str, block: &str) -> bool {
     if DECISION_CLOSING_EVENTS.contains(&event) {
         return true;
     }

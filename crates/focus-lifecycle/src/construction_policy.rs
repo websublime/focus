@@ -59,7 +59,7 @@ const POLICY_CHECKPOINT: &str = "Construction Policy";
 const PERSONS_WORDS_FIELD: &str = "Person Reply";
 
 /// `CONSTRUCTION_POLICY_RECOVERY`.
-const POLICY_RECOVERY: &str = "When the person asks for this Construction change, run focus engine state set-construction-checkpoints, set-construction-execution, or set-construction-iteration with the value they asked for, then say its notice line to them. Do not ask them to confirm it, and never change it on your own.";
+pub const POLICY_RECOVERY: &str = "When the person asks for this Construction change, run focus engine state set-construction-checkpoints, set-construction-execution, or set-construction-iteration with the value they asked for, then say its notice line to them. Do not ask them to confirm it, and never change it on your own.";
 
 /// `VERIFICATION_COMMAND_RECOVERY`.
 pub const VERIFICATION_RECOVERY: &str = "Write the proposed command to <record>/verification-command.txt with the harness file-write tool (never shell echo or a heredoc); never interpolate repo-derived command text into a shell line. Record the human choice with focus engine log decision --stage \"<stage>\" --checkpoint verification-command --command-file verification-command.txt --decision \"Use this command to verify each completed Unit?\" --options \"Approve,Request Changes\", then wait for the human's offered choice in that session and run focus engine log answer --stage \"<stage>\" --checkpoint verification-command --command-file verification-command.txt --details \"Approve\". Both commands find the session they run in. Apply the receipt with focus engine state set-construction-verification-command --command-file verification-command.txt.";

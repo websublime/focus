@@ -857,7 +857,7 @@ fn unrecorded_revision(wf: &Workflow, stage: &Stage, repos: &[String]) -> bool {
 /// Where the protected questions are kept, which is never reached through a
 /// link (`assertNoSymlinkInChainOrThrow` over the directory's path in the
 /// project).
-fn protected_questions_dir(wf: &Workflow) -> Result<PathBuf> {
+pub(crate) fn protected_questions_dir(wf: &Workflow) -> Result<PathBuf> {
     let dir = wf
         .layout
         .workspace_root()
