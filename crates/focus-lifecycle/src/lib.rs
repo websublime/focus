@@ -33,6 +33,7 @@ pub mod artifacts;
 pub mod ceremonies;
 pub mod change_control;
 pub mod checkpoint;
+pub mod checkpoint_verify;
 pub mod construction_policy;
 pub mod events;
 pub mod gate;

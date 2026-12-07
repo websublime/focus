@@ -60,7 +60,7 @@ use crate::unit_source;
 use crate::workflow::Workflow;
 
 /// The folder of the record that keeps each verification's proof.
-const PROOF_DIR: &str = ".focus-construction-checkpoints";
+pub(crate) const PROOF_DIR: &str = ".focus-construction-checkpoints";
 /// `CHECK_OUTPUT_TAIL_BYTES`.
 const OUTPUT_TAIL: usize = 2048;
 /// `APPROVED_FILES_CAP`.
@@ -84,7 +84,7 @@ impl Kind {
         }
     }
 
-    const fn word(self) -> &'static str {
+    pub(crate) const fn word(self) -> &'static str {
         match self {
             Self::Unit => "unit",
             Self::Skeleton => "skeleton",
@@ -229,6 +229,70 @@ fn approved_of<'a>(recorded: &'a [(String, Approved)], slug: &str) -> Option<&'a
         .iter()
         .find(|(known, _)| known == slug)
         .map(|(_, evidence)| evidence)
+}
+
+/// `approvedWorkChange`: a change to the work the person approved (or was
+/// asked about) that the Guard Policy accepts.
+#[allow(clippy::too_many_arguments)]
+fn approved_work_change(
+    slug: &str,
+    unit: &str,
+    recorded: &Approved,
+    artifact: &str,
+    source: Option<&str>,
+    claimed: Option<(&focus_evidence::source::unit::ClaimModel, &str)>,
+    listing: Option<&Listing>,
+    asked: bool,
+) -> review_receipts::AcceptedChange {
+    let artifact_moved = recorded.artifact != artifact;
+    let source_moved = recorded.source.as_deref() != source;
+    let paths = match (&recorded.files, claimed, listing) {
+        (Some(files), Some((model, sha)), Some(listing))
+            if !artifact_moved
+                && source_moved
+                && unit_source_listing::fingerprint(files, model, sha)
+                    .ok()
+                    .as_deref()
+                    == recorded.source.as_deref() =>
+        {
+            focus_evidence::source::listing::changed_paths(
+                files,
+                &unit_source_listing::restrict(listing, model),
+            )
+        }
+        _ => Vec::new(),
+    };
+    let pair = |artifact_value: &str, source_value: Option<&str>| {
+        let mut parts: Vec<&str> = Vec::new();
+        if artifact_moved {
+            parts.push(artifact_value);
+        }
+        if source_moved && let Some(value) = source_value {
+            parts.push(value);
+        }
+        parts.join(",")
+    };
+    let rendered = focus_evidence::source::listing::render_changed_paths(&paths);
+    let notice = match (asked, paths.is_empty()) {
+        (true, false) => {
+            format!("{rendered} changed after you were asked about Unit {unit}; carrying on.")
+        }
+        (true, true) => {
+            format!("Unit {unit}'s files changed after you were asked about it; carrying on.")
+        }
+        (false, false) => {
+            format!("{rendered} changed after you approved Unit {unit}; carrying on.")
+        }
+        (false, true) => format!("Unit {unit}'s files changed after you approved it; carrying on."),
+    };
+    review_receipts::AcceptedChange {
+        stage: slug.to_owned(),
+        unit: Some(unit.to_owned()),
+        changed: (!paths.is_empty()).then_some(paths),
+        recorded: pair(&recorded.artifact, recorded.source.as_deref()),
+        current: pair(artifact, source),
+        notice,
+    }
 }
 
 /// What a stage's evidence holds now, as an approval would record it.
@@ -405,7 +469,7 @@ fn not_finished_reviews(row: Option<&ShardEvent>) -> Vec<(String, String)> {
 
 /// `reviewsNamed`: "Code Generation review", or "Functional Design and
 /// Code Generation reviews".
-fn reviews_named(wf: &Workflow, slugs: &[String]) -> String {
+pub(crate) fn reviews_named(wf: &Workflow, slugs: &[String]) -> String {
     let names: Vec<String> = slugs
         .iter()
         .map(|slug| {
@@ -425,7 +489,7 @@ fn reviews_named(wf: &Workflow, slugs: &[String]) -> String {
 /// `readProof`: the proof of the unit's latest verification, when it reads
 /// as one. A link or a file that is not plain is refused, as upstream
 /// throws.
-fn read_proof(root: &Path, rel: &str) -> Result<Option<Value>> {
+pub(crate) fn read_proof(root: &Path, rel: &str) -> Result<Option<Value>> {
     let anchor = std::fs::canonicalize(root)
         .map_err(|err| EngineError::new(format!("{}: {err}", root.display())))?;
     let target = links::target_in_chain(&anchor, rel)?;
@@ -600,8 +664,40 @@ fn current_source(wf: &Workflow) -> Result<Option<WorkspaceSource>> {
 /// No active piece of work; the ledger cannot be read whole; `unit` is no
 /// unit name or not one of the DAG's; units are owned by a team; and what
 /// the readers this one calls do not read yet, each by name.
-#[allow(clippy::too_many_lines)]
 pub fn status(wf: &Workflow, unit: &str, kind: Kind) -> Result<Value> {
+    Ok(snapshot(wf, unit, kind, false)?.result)
+}
+
+/// `Snapshot`: the checkpoint as `status` prints it, and what the actions
+/// that change it read beside it.
+pub(crate) struct Snapshot {
+    pub result: Value,
+    /// The piece of work's record, where the proof is kept.
+    pub root: std::path::PathBuf,
+    pub state: String,
+    /// The command the person authorized, and its digest.
+    pub verification_command: Option<(String, String)>,
+    /// The changes the Guard Policy let through in this unit's work: each
+    /// with the checkpoint it is recorded under.
+    pub accepted: Vec<(&'static str, review_receipts::AcceptedChange)>,
+    /// The person may approve the unit over the unfinished review its
+    /// `rereview` names.
+    pub over_allowed: bool,
+    /// The stages whose unfinished review the person let the unit go on
+    /// without.
+    pub waived_stages: Vec<String>,
+}
+
+/// `snapshot`: `loadConstructionEvidence` and the checkpoint read over it.
+/// `person_allows` is the person's word, now, to approve the unit as it is
+/// over a review that did not finish.
+#[allow(clippy::too_many_lines)]
+pub(crate) fn snapshot(
+    wf: &Workflow,
+    unit: &str,
+    kind: Kind,
+    person_allows: bool,
+) -> Result<Snapshot> {
     if let Some(error) = validate_unit_name(unit) {
         bail!("{error}");
     }
@@ -725,6 +821,8 @@ pub fn status(wf: &Workflow, unit: &str, kind: Kind) -> Result<Value> {
             .map(|(_, floor)| floor.as_str())
     };
     let mut not_finished: Vec<String> = Vec::new();
+    let mut accepted: Vec<(&'static str, review_receipts::AcceptedChange)> = Vec::new();
+    let mut unfinished_may_go_on = false;
     let mut ended_unfinished: Vec<String> = Vec::new();
     let may = std::cell::OnceCell::new();
     let over_allowed =
@@ -791,6 +889,7 @@ pub fn status(wf: &Workflow, unit: &str, kind: Kind) -> Result<Value> {
 
         let mut source_now: Option<String> = None;
         let mut claimed: Option<focus_evidence::source::unit::ClaimModel> = None;
+        let mut claimed_sha = String::new();
         if stage::workspace_requires(node) {
             source_stages += 1;
             let rel = format!("construction/{unit}/{slug}/source-manifest.json");
@@ -823,6 +922,7 @@ pub fn status(wf: &Workflow, unit: &str, kind: Kind) -> Result<Value> {
                                 )
                                 .map_err(EngineError::new)?,
                             );
+                            claimed_sha = manifest.raw_bytes_sha256.clone();
                             claimed = Some(manifest.model);
                         }
                     }
@@ -854,6 +954,13 @@ pub fn status(wf: &Workflow, unit: &str, kind: Kind) -> Result<Value> {
                     ..review_receipts::Options::default()
                 },
             )?;
+            accepted.extend(
+                receipts
+                    .accepted_changes
+                    .iter()
+                    .filter(|change| change.unit.as_deref() == Some(unit))
+                    .map(|change| ("review-receipt", change.clone())),
+            );
             review = only_latest(rows.iter().filter(|row| {
                 row.event == "REVIEW_COMPLETED"
                     && field(row, "Stage") == Some(slug.as_str())
@@ -956,7 +1063,7 @@ pub fn status(wf: &Workflow, unit: &str, kind: Kind) -> Result<Value> {
             let pending = receipts.unit_pending.get(unit);
             if review_missing
                 && pending.is_some_and(|pending| !pending.verification_failed)
-                && not_finished_at(slug) == Some(floor.as_str())
+                && (person_allows || not_finished_at(slug) == Some(floor.as_str()))
                 && over_allowed()
             {
                 not_finished.push(slug.clone());
@@ -1060,6 +1167,7 @@ pub fn status(wf: &Workflow, unit: &str, kind: Kind) -> Result<Value> {
                             .into(),
                         );
                         rereview = Some(asked);
+                        unfinished_may_go_on = !pending.verification_failed;
                     }
                 } else if !requested_this_run
                     && !receipts.open_bolt_units.iter().any(|known| known == unit)
@@ -1128,6 +1236,19 @@ pub fn status(wf: &Workflow, unit: &str, kind: Kind) -> Result<Value> {
                 && (recorded.artifact != now || recorded.source != source)
                 && accepts_changes()
             {
+                accepted.push((
+                    "construction-unit",
+                    approved_work_change(
+                        slug,
+                        unit,
+                        &recorded,
+                        now,
+                        source.as_deref(),
+                        claimed.as_ref().map(|model| (model, claimed_sha.as_str())),
+                        listing,
+                        asked_evidence.is_some(),
+                    ),
+                ));
                 artifact = Some(recorded.artifact);
                 source = recorded.source;
                 kept_files = recorded.files;
@@ -1468,6 +1589,9 @@ pub fn status(wf: &Workflow, unit: &str, kind: Kind) -> Result<Value> {
         "verification".into(),
         proof.or(restored).unwrap_or(Value::Null),
     );
+    let rereview_unfinished = rereview
+        .as_ref()
+        .is_some_and(|step| step.contains_key("unfinished"));
     out.insert(
         "rereview".into(),
         rereview.map_or(Value::Null, Value::Object),
@@ -1477,7 +1601,16 @@ pub fn status(wf: &Workflow, unit: &str, kind: Kind) -> Result<Value> {
         out.insert("asked".into(), true.into());
     }
     let _ = approved_evidence;
-    Ok(Value::Object(out))
+    let over_allowed = rereview_unfinished && unfinished_may_go_on && over_allowed();
+    Ok(Snapshot {
+        result: Value::Object(out),
+        root,
+        state,
+        verification_command,
+        accepted,
+        over_allowed,
+        waived_stages: not_finished,
+    })
 }
 
 fn number(value: f64) -> Value {

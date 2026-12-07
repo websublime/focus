@@ -20,6 +20,7 @@ focus-js.workspace = true
 focus-markdown.workspace = true
 focus-state.workspace = true
 focus-workspace.workspace = true
+getrandom.workspace = true
 
 [dev-dependencies]
 focus-harness.workspace = true
