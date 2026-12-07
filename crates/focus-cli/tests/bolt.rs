@@ -98,18 +98,19 @@ fn refusal(root: &Path, args: &[&str]) -> String {
     parsed["error"].as_str().unwrap().to_owned()
 }
 
-/// Deliberate deviation. The checkpoint's other actions: upstream asks the
-/// person, runs the verification command and writes its proof, or records
-/// the gate. Focus reads the status alone, and refuses each other action
-/// by name until it is ported.
+/// Deliberate deviation. The checkpoint's question and the person's answer
+/// to it: upstream keeps a protected question, reads the person's answer to
+/// it and records the gate. Focus keeps no protected question yet (slice
+/// 11): it reads and verifies the checkpoint, and refuses each other action
+/// by name.
 #[test]
 fn the_checkpoints_other_actions_are_refused_by_name() {
     let root = project("actions", STATE);
-    for action in ["ask", "verify", "approve", "reject"] {
+    for action in ["ask", "approve", "reject"] {
         assert_eq!(
             refusal(&root, &["checkpoint", "--unit", "auth", "--action", action]),
             format!(
-                "bolt checkpoint --action {action} is not ported to Focus yet: only --action status runs."
+                "bolt checkpoint --action {action} is not ported to Focus yet: only --action status and verify run."
             )
         );
     }
@@ -135,7 +136,7 @@ fn the_bolts_other_verbs_are_refused_by_name() {
         assert_eq!(
             refusal(&root, &[verb, "--unit", "auth"]),
             format!(
-                "bolt {verb} is not ported to Focus yet: only `bolt checkpoint --action status` runs."
+                "bolt {verb} is not ported to Focus yet: only `bolt checkpoint --action status` and `--action verify` run."
             )
         );
     }

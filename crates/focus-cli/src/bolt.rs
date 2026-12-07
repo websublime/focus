@@ -1,6 +1,7 @@
 //! `focus engine bolt <verb>`: `checkpoint --action status` reads a unit's
-//! Construction checkpoint. Every other verb, and every other action of
-//! the checkpoint, is refused by name until it is ported.
+//! Construction checkpoint, and `--action verify` runs the command that
+//! verifies it. Every other verb, and the checkpoint's question and answer,
+//! is refused by name until it is ported.
 //!
 //! Mirrors `main`, `parseFlags`, `handleCheckpoint` and `error` in
 //! `aidlc-bolt.ts`.
@@ -23,6 +24,9 @@ A unit's bolt and its Construction checkpoint.
                            What the unit's checkpoint stands at: the evidence of each
                            per-unit Construction stage, its fingerprint, whether it was
                            verified and approved
+  checkpoint --unit <name> [--kind unit|skeleton] --action verify [--over-unfinished-review]
+                           Run the verification command the person authorized against the
+                           unit's work, and record its proof; exits 1 when it did not pass
 ";
 
 /// The verbs upstream knows that Focus does not run yet.
@@ -60,9 +64,14 @@ pub fn run(args: &mut Args) -> Result<(), Failure> {
         selector: Selector::default(),
     };
     match answer(args, &context) {
-        Ok(text) => {
+        Ok((text, true)) => {
             println!("{text}");
             Ok(())
+        }
+        // A verification that did not pass prints the checkpoint and fails.
+        Ok((text, false)) => {
+            println!("{text}");
+            Err(Failure::Code(1))
         }
         Err(refusal) => Err(context.refuse(&refusal)),
     }
@@ -96,13 +105,13 @@ fn parse_flags(args: &[String]) -> Result<Vec<(String, String)>, Refusal> {
     Ok(flags)
 }
 
-fn answer(args: &mut Args, context: &Context) -> Result<String, Refusal> {
+fn answer(args: &mut Args, context: &Context) -> Result<(String, bool), Refusal> {
     let rest = args.take_rest();
     let verb = rest.first().map(String::as_str);
     match verb {
         Some("checkpoint") => checkpoint(&rest[1..], context),
         Some(verb) if NOT_PORTED.contains(&verb) => Err(Refusal::of(format!(
-            "bolt {verb} is not ported to Focus yet: only `bolt checkpoint --action status` runs."
+            "bolt {verb} is not ported to Focus yet: only `bolt checkpoint --action status` and `--action verify` run."
         ))),
         other => Err(Refusal::of(format!(
             "Unknown subcommand: {}. Valid: start, complete, fail, abort, set-autonomy, checkpoint, swarm-checkpoint, dispatch-event, hold-merge, release-merge",
@@ -112,7 +121,7 @@ fn answer(args: &mut Args, context: &Context) -> Result<String, Refusal> {
 }
 
 /// `handleCheckpoint`, for `--action status`.
-fn checkpoint(args: &[String], context: &Context) -> Result<String, Refusal> {
+fn checkpoint(args: &[String], context: &Context) -> Result<(String, bool), Refusal> {
     let over_unfinished = args.iter().any(|arg| arg == "--over-unfinished-review");
     let kept: Vec<String> = args
         .iter()
@@ -149,12 +158,23 @@ fn checkpoint(args: &[String], context: &Context) -> Result<String, Refusal> {
             let invoker = Invoker::from_env();
             let selection = records::resolve_selection(&layout, &Selector::default(), &invoker)?;
             let wf = Workflow::open(layout, selection, invoker)?;
-            Ok(focus_js::json::stringify(&checkpoint::status(
-                &wf, unit, kind,
-            )?))
+            Ok((
+                focus_js::json::stringify(&checkpoint::status(&wf, unit, kind)?),
+                true,
+            ))
         }
-        action @ ("ask" | "verify" | "approve" | "reject") => Err(Refusal::of(format!(
-            "bolt checkpoint --action {action} is not ported to Focus yet: only --action status runs."
+        "verify" => {
+            let layout = context.workspace()?;
+            let invoker = Invoker::from_env();
+            let selection = records::resolve_selection(&layout, &Selector::default(), &invoker)?;
+            let wf = Workflow::open(layout, selection, invoker)?;
+            let result =
+                focus_lifecycle::checkpoint_verify::verify(&wf, unit, kind, over_unfinished)?;
+            let verified = result.get("verified") == Some(&serde_json::Value::Bool(true));
+            Ok((focus_js::json::stringify(&result), verified))
+        }
+        action @ ("ask" | "approve" | "reject") => Err(Refusal::of(format!(
+            "bolt checkpoint --action {action} is not ported to Focus yet: only --action status and verify run."
         ))),
         _ => Err(Refusal::of(
             "checkpoint --action must be status, ask, verify, approve or reject",

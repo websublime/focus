@@ -3827,7 +3827,8 @@ A fatia junta coisas de tamanhos muito diferentes: verbos de `state` que não t�
 | 5k-ii-d. O congelamento unit a unit | O hook `review-freeze` numa stage que corre por unit: o documento de uma unit preso ao veredicto ou à recuperação dessa unit, um caminho que não nomeia uma unit preso a qualquer uma | A recusa pelo nome do congelamento de uma stage por unit com linhas de revisão | Feita (abaixo) |
 | 5k-ii-e. O brief da recuperação de uma unit | Em `reviewInvalidationDetails`, os ficheiros da fonte da unit que mudaram entre a revisão substituída e o pedido de recuperação (`changedUnitSourcePaths`, lidos dos snapshots da unit) e o manifesto da unit quando mudou | A recusa pelo nome da recuperação de uma unit presa à sua fonte | Feita (abaixo) |
 | 5k-iii-a. O estado de um checkpoint de unit | `focus engine bolt checkpoint --action status`: `loadConstructionEvidence` e `snapshot` inteiros (as stages por unit que o caminho corre, a evidência de cada uma, a impressão digital sobre ela, a verificação e a sua prova, a aprovação, a revisão que espera); os outros verbos de `bolt` e as outras ações do checkpoint recusados pelo nome | Nada: `bolt` não existia | Feita (abaixo) |
-| 5k-iii-b em diante | As ações do checkpoint (perguntar, verificar, aprovar, rejeitar); depois os recibos por unit na admissão e o brief de uma unit (esperam os checkpoints: todas as stages por unit são de Construction) e uma stage de Construction em `advance` e nos gates | O limite 1 de M3; a recusa pelo nome das quatro ações | Por fazer, por esta ordem (cada uma lê a anterior); parte-se quando lá chegar |
+| 5k-iii-b. Verificar o checkpoint de uma unit | `bolt checkpoint --action verify`: o comando que a pessoa autorizou corrido contra o trabalho da unit, a prova escrita antes e depois, a segunda volta de uma verificação que muda os ficheiros da unit, a linha `CHECKPOINT_VERIFICATION_RECORDED`; as mudanças que a Guard Policy aceita nesta unit e nas outras já aprovadas (`approvedUnitChanges`), gravadas e ditas uma vez | A recusa pelo nome de `--action verify` | Feita (abaixo) |
+| 5k-iii-c em diante | A pergunta protegida de um checkpoint e a resposta da pessoa (criar a pergunta, guardar a resposta que o turno humano lê, gastá-la): o que a fatia 11 também usa, trazido para aqui; depois `ask`, `approve` e `reject`; depois os recibos por unit na admissão e o brief de uma unit, e uma stage de Construction em `advance` e nos gates | O limite 1 de M3; a recusa pelo nome das três ações | Por fazer, por esta ordem (cada uma lê a anterior); parte-se quando lá chegar |
 
 ### Fatia 5a: `lookup`, `acknowledge-compaction` e `practices-event`
 
@@ -4306,6 +4307,46 @@ A impressão digital de um checkpoint é um hash sobre a evidência, que nomeia 
 | Diferencial, os checkpoints | 62 verificações: 56 iguais e os 6 desvios declarados. Ao vivo: a unit revista e por rever, duas units, o esqueleto, os checkpoints desligados, a política estrita, a revisão NOT-READY e pendente, a fonte, as saídas e o manifesto mudados, nomes de units estranhos, sem plano, as flags; e, sobre um caminho só com Code Generation, o checkpoint pronto, verificado e aprovado à mão (pela pessoa e pela autonomia), a prova reposta da linha, cada campo da prova e da linha que a desfaz, o gate de outro âmbito, de outras stages, de outro chão, a rejeição, a pergunta, a revisão que não terminou e o veredicto que chegou depois da aprovação |
 | Diferencial, tudo | 4 984 verificações: 4 738 iguais, 246 desvios declarados, 0 diferentes; gravadas de novo, menos as dos checkpoints, que se comparam ao vivo (leem a fonte inteira e a impressão digital passa pelo pré-texto que o original escreveu) |
 | `cargo test` | Os três desvios, em `crates/focus-cli/tests/bolt.rs` |
+
+### Fatia 5k-iii-b: verificar o checkpoint de uma unit
+
+**O que existe.** Em `focus-lifecycle::checkpoint_verify`, `verify`: o porte de `verifyConstructionCheckpoint`, `verifyOnce`, `requireReady` e `approvedUnitChanges`. Sob o lock do workspace, retira as perguntas protegidas, lê o checkpoint (com a palavra da pessoa, agora, para o aprovar por cima de uma revisão que não terminou), recusa um que não está pronto com o passo que o termina (a revisão nunca pedida, a revisão a re-verificar, a que não terminou e se a pessoa a pode deixar para trás), grava as mudanças que a Guard Policy aceitou nesta unit e nas outras já aprovadas, exige o comando autorizado, e escreve a prova antes de correr (um check novo revoga uma passagem anterior, mesmo depois de uma queda). Sem lock, corre o comando pela shell da plataforma a partir do projeto (`/bin/bash -c`, ou `/bin/sh`; `cmd.exe /d /s /c` no Windows), com as duas saídas em ficheiros e o timeout de 30 minutos; a prova guarda o tamanho, o digest e a cauda de cada uma (2 048 bytes, começando num carácter inteiro, os caracteres de controlo trocados por U+FFFD menos a mudança de linha e o tab). De novo sob o lock: a prova ainda é esta, o checkpoint lido outra vez, a evidência igual à de antes, e a linha `CHECKPOINT_VERIFICATION_RECORDED`. Um check que mudou os ficheiros da unit corre outra vez, e é essa volta que decide; se mudou outra vez, a prova diz porquê. `snapshot` passa a dar, além do estado, as mudanças aceites (as dos recibos da unit e `approvedWorkChange`, a mudança ao trabalho aprovado de uma stage sem revisão ou cuja revisão a pessoa deixou para trás), as stages deixadas para trás e se a pessoa as pode deixar. Em `focus-cli`, `--action verify [--over-unfinished-review]`, que sai com 1 quando a verificação não passou.
+
+A prova é nomeada por um id aleatório (`randomUUID`), que a linha repete, e tem duas horas ao milissegundo. O diferencial compara cada id como `<verification-N>`, pela ordem em que cada engine o escreve primeiro (`SHAPES`: `verification-id`), e as horas como qualquer hora escrita durante a corrida.
+
+**Desvios deliberados.** O de 5k-iii-a sobre as ações passa a ser só de `ask`, `approve` e `reject`: o original guarda uma pergunta protegida, lê a resposta da pessoa e grava o gate; o Focus ainda não guarda perguntas protegidas (são da fatia 11), e recusa as três pelo nome (`log/checkpoint/action_(ask|approve|reject)_not_ported`, o teste de CLI e a tabela de 5k-iii-a).
+
+**O que a mutação encontrou.** 31 mutantes sobre o código novo. Cobrem:
+
+- a segunda volta, a frase de um checkpoint que não está pronto em cada um dos seus casos, e as mudanças das outras units aprovadas;
+- a cauda de cada saída (o tamanho, o carácter cortado, os caracteres de controlo);
+- a Guard Policy movida e as perguntas protegidas retiradas;
+- a prova que outro check substituiu, a evidência que mudou, o check que passou, a frase do check que muda sempre, o código de saída de um processo morto;
+- as stages deixadas para trás e a palavra da pessoa, as mudanças aceites da unit.
+
+À primeira morreram 15. Com 11 verificações novas morreram mais 8, entre elas o carácter cortado (a saída tem de acabar fora dele para o corte cair a meio), a prova reescrita pelo próprio comando, a política que o ledger diz ter mudado, a pessoa que falou, e a verificação que torna o checkpoint não pronto sob a política estrita.
+
+Ficam 8. Cinco são equivalentes, aqui como no original:
+
+- um processo morto por um sinal não tem código de saída;
+- um erro só existe quando a evidência mudou;
+- uma unit que não está pronta já recusa antes de as outras serem lidas;
+- a mudança da própria unit, que `approvedUnitChanges` deixa de fora, é dita uma só vez na mesma;
+- a evidência lida depois do check, que não fica pronta sem mudar a impressão digital.
+
+Três não são conduzidos ainda:
+
+- os avisos de duas voltas juntos;
+- a revisão cuja conclusão não trouxe o veredicto;
+- a mudança ao trabalho aprovado de uma stage sem revisão (`approvedWorkChange`), que precisa da evidência que só `approve` grava (5k-iii-c).
+
+**Verificado.**
+
+| Verificação | Resultado |
+| --- | --- |
+| Diferencial, os checkpoints | 104 verificações: 99 iguais e os 5 desvios declarados. As 43 de `verify`, ao vivo: o comando que passa, falha, fala, é morto, diz muito, diz caracteres de controlo, bytes que não são UTF-8 e um carácter cortado; a verificação que muda os ficheiros da unit uma vez, sempre, as suas saídas, ou fora da unit, com e sem revisão; duas vezes, o esqueleto, a fonte mudada depois; sem comando, com o comando não aprovado, o checkpoint não pronto em cada caso, desligado, a prova atrás de um link ou reescrita pelo próprio comando; outra unit aprovada cujo trabalho mudou; a política movida; as perguntas protegidas retiradas; a pessoa que disse para aprovar por cima da revisão que não terminou |
+| Diferencial, tudo | 5 026 verificações: 4 781 iguais, 245 desvios declarados, 0 diferentes; gravadas de novo, menos as dos checkpoints, que se comparam ao vivo |
+| `cargo test` | Os desvios, em `crates/focus-cli/tests/bolt.rs` |
 
 ### O que M4 não levantou
 

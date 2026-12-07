@@ -189,6 +189,10 @@ SHAPES = {
         "two engines keep the same brief under different digests. A digest that is the tree's own (the hash of "
         "the file kept under it) is compared as <brief-1>, <brief-2>, in the order of the briefs' texts, wherever "
         "it is written: the file's name, the record of the latest, the gate's row. The texts are compared",
+    "verification-id":
+        "a checkpoint's verification names its proof by a random id (`randomUUID`), which its row repeats: each id "
+        "is compared as <verification-N>, in the order each engine first writes it (its answer first, then each file "
+        "by name), and the proof's two times as any time written during the run",
     "checkpoint-fingerprint":
         "a unit's Construction checkpoint is named by a fingerprint over its evidence, which names the record by "
         "its path from the project, and that path carries the workspace directory's name (aidlc/ there, focus/ "
@@ -1387,7 +1391,7 @@ def fuzz(count):
 # --------------------------------------------------------------------------
 
 AUDIT_TOOL = os.path.join(DIST, ".claude", "tools", "aidlc-audit.ts")
-STAMP = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
+STAMP = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z")
 RECORD_DIR = "aidlc/spaces/default/intents/add-login-1a2b3c4d"
 
 
@@ -1942,6 +1946,24 @@ def checkpoint_fingerprints(tree):
     return ours
 
 
+VERIFICATION_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}")
+
+
+def settle_verification_ids(outputs):
+    """Each random id a checkpoint's verification minted, as <verification-N> in the order each is first written
+    (standard output first, then each file by name). True when there was one (SHAPES: verification-id)."""
+    order = sorted(outputs, key=lambda key: (key not in ("stdout", "stderr"), key != "stdout", key))
+    names = {}
+    for key in order:
+        for found in VERIFICATION_ID.findall(outputs[key]):
+            names.setdefault(found, f"<verification-{len(names) + 1}>")
+    if not names:
+        return False
+    for key in list(outputs):
+        outputs[key] = VERIFICATION_ID.sub(lambda m: names.get(m.group(0), m.group(0)), outputs[key])
+    return True
+
+
 def run_audit(engine, tree, args, env, tool="audit"):
     full = dict(os.environ)
     for key in list(full):
@@ -2190,7 +2212,7 @@ def compare_audit(name, trees, steps, env, tool="audit"):
     ts, rs = trees
     outcome, shaped, shaped_ask, shaped_basis = {}, False, False, False
     shaped_authorization = False
-    shaped_review = shaped_brief = shaped_checkpoint = False
+    shaped_review = shaped_brief = shaped_checkpoint = shaped_verification = False
     shaped_offsets = shaped_thrown = shaped_pair = False
     started_from = None
     # (A link no recording carries, whether the tree starts with it or a step makes it.)
@@ -2340,6 +2362,8 @@ def compare_audit(name, trees, steps, env, tool="audit"):
         shaped_brief |= settle_brief_digests(tree, outcome[engine]) and engine == "ts"
         # The series of a guard's refusals is signed over the tree's own paths (SHAPES: guard-series).
         shaped_ask |= settle_guard_series(outcome[engine]) and engine == "ts"
+        # A verification's proof is named by a random id (SHAPES: verification-id).
+        shaped_verification |= settle_verification_ids(outcome[engine]) and engine == "ts"
         own_ids = authorization_ids(tree)
         if own_ids:
             shaped_authorization |= engine == "ts"
@@ -2379,6 +2403,9 @@ def compare_audit(name, trees, steps, env, tool="audit"):
         if shaped_review:
             shapes["review-ids"] += 1
             detail += "  (review ids settled)"
+        if shaped_verification:
+            shapes["verification-id"] += 1
+            detail += "  (verification ids settled)"
         if shaped_checkpoint:
             shapes["checkpoint-fingerprint"] += 1
             detail += "  (checkpoint fingerprints recomputed)"
@@ -2872,10 +2899,10 @@ DEVIATIONS.update({
     r"log/decision/batch_file_not_ported":
         "the Plan Approval questions of several units of work at once: upstream refuses the batch on its own "
         "shape or records it; focus refuses the flag by name, since it runs no Plan Approval yet",
-    r"log/checkpoint/action_(ask|verify|approve|reject)_not_ported":
-        "a unit's Construction checkpoint asked of, verified, approved or rejected: upstream runs the action "
-        "(asks the person, runs the verification command and writes its proof, records the gate); focus reads "
-        "the checkpoint's status only and refuses each other action by name until it is ported (5k-iii)",
+    r"log/checkpoint/action_(ask|approve|reject)_not_ported":
+        "a unit's Construction checkpoint asked of, approved or rejected: upstream asks the person, or reads their "
+        "answer to the question it kept and records the gate; focus keeps no protected question yet (slice 11), so "
+        "it reads and verifies the checkpoint only, and refuses each other action by name",
     r"log/checkpoint/verbs_not_ported":
         "a bolt started, completed, failed or aborted, its autonomy set, a swarm checkpoint, an event dispatched, "
         "a merge held or released: upstream runs the verb; focus runs `bolt checkpoint` only and refuses every "
@@ -7414,8 +7441,84 @@ def log_checks():
     check_("checkpoint/status_no_source_stage", designed(state=at_stage(REVIEWED(CREATED_STATE, "adversarial"), "functional-design", done=["intent-capture"],
                                                                          skipped=["nfr-requirements", "nfr-design", "infrastructure-design", "code-generation"], phase="CONSTRUCTION"),
                                                           **unit_outputs()), [ck()])
+    # --- A unit's checkpoint verified: the command the person authorized, run against the unit's work ---------------
+    sha_of = lambda text: hashlib.sha256(text.encode()).hexdigest()
+    with_command = lambda command, state=only_code: state.replace("- **Construction Checkpoints**: enabled",
+                                                                  f"- **Construction Checkpoints**: enabled\n- **Construction Verification Command**: {command}")
+    authorized = lambda command, said="Approve": ["@append", CREATED_SHARD, block("VERIFICATION_COMMAND_RECORDED", T(8), "**Checkpoint**: Construction Verification Command",
+                                                                                f"**Command SHA-256**: {sha_of(command)}", f"**User Input**: {said}")]
+    verify = lambda unit="auth", *more: ck(unit, "--action", "verify", *more)
+    for label, command in (("passes", "true"), ("fails", "false"), ("speaks", "echo out; echo err 1>&2; exit 3"), ("killed", "kill -9 $$"),
+                           ("says_much", "seq 1 3000"), ("says_controls", "printf 'a\\001b\\033c\\td\\r\\n'"),
+                           ("says_bytes", "printf '\\377\\376 x'; printf '\\377' 1>&2"),
+                           ("cut_in_a_character", "printf x; i=0; while [ $i -lt 1500 ]; do printf '\\303\\251'; i=$((i+1)); done; printf y"),
+                           ("changes_once", "test -f src/auth/fmt.ts || echo x > src/auth/fmt.ts"),
+                           ("changes_once_and_fails", "test -f src/auth/fmt.ts || { echo x > src/auth/fmt.ts; exit 1; }"),
+                           ("keeps_changing", "echo x >> src/auth/gen.ts"),
+                           ("changes_outside_the_unit", "echo x >> src/web/gen.ts")):
+        check_(f"checkpoint/verify_{label}", coded(with_command(command)), [*reviewed_auth, completed, authorized(command), verify(), ck()])
+    UNRECORDED.update(f"log/checkpoint/verify_{label}" for label in ("killed",))
+    # (With no review of the stage, a check that changes the unit's files moves its fingerprint: it runs once more.)
+    unreviewed_code = at_stage(CREATED_STATE, "code-generation", done=["intent-capture"],
+                               skipped=["functional-design", "nfr-requirements", "nfr-design", "infrastructure-design"], phase="CONSTRUCTION")
+    for label, command in (("changes_once", "test -f src/auth/fmt.ts || echo x > src/auth/fmt.ts"),
+                           ("changes_once_and_fails", "test -f src/auth/fmt.ts || { echo x > src/auth/fmt.ts; exit 1; }"),
+                           ("keeps_changing", "echo x >> src/auth/gen.ts"),
+                           ("changes_its_outputs", "echo x >> */spaces/default/intents/*/construction/auth/code-generation/code-summary.md"),
+                           ("changes_outside_the_unit", "echo x >> src/web/gen.ts"),
+                           ("passes", "true")):
+        check_(f"checkpoint/verify_unreviewed_{label}", coded(with_command(command, unreviewed_code)), [completed, authorized(command), verify(), ck()])
+
+    # (Another unit approved, whose work then changed under a Guard Policy that accepts it: the next verification
+    # records the change and says it once.)
+    approve_auth = ["@append", CREATED_SHARD, approved_row(41).replace(ck_stages, "**Stages**: code-generation").replace(fp, "{FINGERPRINT}").replace(SHA, sha_of("true"))]
+    completed_api = ["@append", CREATED_SHARD, unit_row("COMPLETED", "api", 31, ck_floor, stage="code-generation")]
+    for label, state in (("", only_code), ("_fenced", only_code.replace("- **Guard Policy**: off (from scope feature)", "- **Guard Policy**: strict"))):
+        check_(f"checkpoint/verify_after_another_unit_approved_changed{label}", coded(with_command("true", state), **manifest_of("api", "src/web/"), **code_outputs("api")),
+               [*two_reviewed, completed, completed_api, authorized("true"), verify(), approve_auth, ck(), ["@write", "src/auth/new.ts", "x\n"], verify("api"), verify("api"), ck()])
+    check_("checkpoint/verify_after_another_unit_changed_unapproved", coded(with_command("true"), **manifest_of("api", "src/web/"), **code_outputs("api")),
+           [*two_reviewed, completed, completed_api, authorized("true"), verify(), ["@write", "src/auth/new.ts", "x\n"], verify("api"), ck()])
+    check_("checkpoint/verify_moved_after_review_policy_moved", coded(with_command("true")),
+           [*reviewed_auth, completed, authorized("true"), ["@append", CREATED_SHARD, block("GUARD_POLICY_SET", T(9), "**Old Value**: off", "**New Value**: strict", "**Source**: x")],
+            ["@write", "src/auth/new.ts", "x\n"], verify()])
+    strict_code = only_code.replace("- **Guard Policy**: off (from scope feature)", "- **Guard Policy**: strict")
+    check_("checkpoint/verify_changes_once_fenced", coded(with_command("test -f src/auth/fmt.ts || echo x > src/auth/fmt.ts", strict_code)),
+           [*reviewed_auth, completed, authorized("test -f src/auth/fmt.ts || echo x > src/auth/fmt.ts"), verify(), ck()])
+    rewrites_proof = "printf '{}' > \"$(ls -d */spaces/default/intents/*/.*-construction-checkpoints/auth)/unit.json\""
+    check_("checkpoint/verify_superseded", coded(with_command(rewrites_proof)), [*reviewed_auth, completed, authorized(rewrites_proof), verify(), ck()])
+    # (The person's words since the question, to approve the unit as it is over its review that did not finish.)
+    person_spoke = ["@append", CREATED_SHARD, block("HUMAN_TURN", T(50), "**Session**: s1")]
+    check_("checkpoint/verify_over_unfinished_review", coded(with_command("true")),
+           [code_asks(1), completed, authorized("true"), person_spoke, verify("auth", "--over-unfinished-review"), ck(), verify()])
+    check_("checkpoint/verify_over_unfinished_review_fenced", coded(with_command("true", strict_code)),
+           [code_asks(1), completed, authorized("true"), person_spoke, verify("auth", "--over-unfinished-review")])
+    check_("checkpoint/verify_over_not_ready_review", coded(with_command("true")),
+           [code_asks(1), writes(unit_review("NOT-READY", rows=UNIT_ROW)), code_says(1, "NOT-READY"), completed, authorized("true"), person_spoke, verify("auth", "--over-unfinished-review"), ck()])
+    check_("checkpoint/verify_withdraws_protected_questions", coded(with_command("true"), **{"aidlc/.aidlc-sessions/plan-approval/protected-question-s1.json": "{}\n"}),
+           [*reviewed_auth, completed, authorized("true"), verify()])
+    check_("checkpoint/verify_twice", coded(with_command("true")), [*reviewed_auth, completed, authorized("true"), verify(), verify(), ck("auth", "--kind", "skeleton")])
+    check_("checkpoint/verify_skeleton", coded(with_command("true")), [*reviewed_auth, completed, authorized("true"), verify("auth", "--kind", "skeleton"), ck("auth", "--kind", "skeleton"), ck()])
+    check_("checkpoint/verify_then_moved", coded(with_command("true")), [*reviewed_auth, completed, authorized("true"), verify(), ["@write", "src/auth/new.ts", "x\n"], ck(), verify()])
+    check_("checkpoint/verify_no_command", coded(only_code), [*reviewed_auth, completed, verify()])
+    check_("checkpoint/verify_command_not_approved", coded(with_command("true")), [*reviewed_auth, completed, authorized("true", "Reject"), verify()])
+    check_("checkpoint/verify_command_unauthorized", coded(with_command("true")), [*reviewed_auth, completed, verify()])
+    check_("checkpoint/verify_not_ready", coded(with_command("true", coding)), [*reviewed_auth, authorized("true"), verify(), verify("api")])
+    check_("checkpoint/verify_never_reviewed", coded(with_command("true")), [completed, authorized("true"), verify()])
+    check_("checkpoint/verify_review_pending", coded(with_command("true")), [code_asks(1), completed, authorized("true"), verify(), verify("auth", "--over-unfinished-review")])
+    check_("checkpoint/verify_review_not_ready", coded(with_command("true")),
+           [code_asks(1), writes(unit_review("NOT-READY", rows=UNIT_ROW)), code_says(1, "NOT-READY"), completed, authorized("true"), verify()])
+    check_("checkpoint/verify_review_pending_fenced", coded(with_command("true", only_code.replace("- **Guard Policy**: off (from scope feature)", "- **Guard Policy**: strict"))),
+           [code_asks(1), completed, authorized("true"), verify()])
+    check_("checkpoint/verify_moved_after_review", coded(with_command("true")), [*reviewed_auth, completed, authorized("true"), ["@write", "src/auth/new.ts", "x\n"], verify()])
+    check_("checkpoint/verify_moved_after_review_fenced", coded(with_command("true", only_code.replace("- **Guard Policy**: off (from scope feature)", "- **Guard Policy**: strict"))),
+           [*reviewed_auth, completed, authorized("true"), ["@write", "src/auth/new.ts", "x\n"], verify()])
+    check_("checkpoint/verify_disabled", coded(with_command("true", only_code.replace("- **Construction Checkpoints**: enabled", "- **Construction Checkpoints**: disabled"))),
+           [*reviewed_auth, completed, authorized("true"), verify()])
+    check_("checkpoint/verify_proof_behind_a_link", coded(with_command("true")), [*reviewed_auth, completed, authorized("true"), verify()],
+           edits=[lambda tree: (os.makedirs(tree.path(f"{CREATED_DIR}/.aidlc-construction-checkpoints"), exist_ok=True), os.makedirs(tree.path("elsewhere"), exist_ok=True),
+                                os.symlink(tree.path("elsewhere"), tree.path(f"{CREATED_DIR}/.aidlc-construction-checkpoints/auth")))])
     # (What runs no further than the status yet: the checkpoint's other actions and the bolt's other verbs.)
-    for action in ("ask", "verify", "approve", "reject"):
+    for action in ("ask", "approve", "reject"):
         check_(f"checkpoint/action_{action}_not_ported", coded(only_code), [*reviewed_auth, completed, ck("auth", "--action", action)])
     check_("checkpoint/verbs_not_ported", coded(), [["@bolt", verb, "--unit", "auth"] for verb in ("start", "complete", "fail", "abort", "set-autonomy", "swarm-checkpoint",
                                                                                                "dispatch-event", "hold-merge", "release-merge")])
