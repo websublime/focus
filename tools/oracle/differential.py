@@ -2896,8 +2896,9 @@ DEVIATIONS.update({
         "reviews whatever the review class says, and is settled by the swarm's batches and merges: upstream weighs "
         "them; focus refuses the stage by name until it runs swarms",
     "log/checkpoint/stage_gate_reviewed":
-        "a Construction stage that runs for each unit owes a review of each unit that the plan gives it: upstream "
-        "weighs each unit's receipts; focus refuses by name until it weighs them (M5, slice 5k-iii-f)",
+        "a Construction stage that writes source code owes a review of each unit over the source that unit claims, "
+        "and its completion owes every changed path to a unit's claim: upstream weighs the source; focus refuses by "
+        "name until it weighs it (M5, slice 5k-iii-g)",
     "log/checkpoint/build_reject_autonomous":
         "with Construction autonomous and its checkpoints off, the conductor rejects a Construction stage's gate "
         "with no person at it (unless the review's recovery is spent): upstream records it; focus refuses the "
@@ -7432,6 +7433,87 @@ def log_checks():
     check_("review/verdict/unit_of_another_request", designed(**unit_outputs(), **unit_outputs("api")), [unit_asks(1), writes(unit_review()), unit_says(1, unit="api"), unit_says(2)])
     check_("review/verdict/unit_outputs_changed", designed(state=fenced, **unit_outputs()),
            [unit_asks(1), writes(unit_review()), ["@write", f"{CREATED_DIR}/construction/auth/functional-design/rules.md", "# rules, changed\n"], unit_says(1)])
+    # --- A stage that runs for each unit at its gate and when it completes: each unit of the plan that owes it
+    # outputs owes it a review that stands; with no plan, the units whose Bolts merged, or else the stage ---
+    gate_fd = ["@state", "gate-start", "functional-design"]
+    advance_fd = ["@state", "advance", "functional-design"]
+    approve_fd = ["@state", "approve", "functional-design", "--user-input", "Approve"]
+    person_said = lambda text: ["@hook", "record-human-turn", json.dumps({"session_id": "s1", "hook_event_name": "UserPromptSubmit", "prompt": text})]
+    quiet = designing.replace("- **Sensors**: on (from scope feature)", "- **Sensors**: off (set by a command)")
+    quiet_unchecked = quiet.replace("- **Construction Checkpoints**: enabled", "- **Construction Checkpoints**: disabled")
+    three = {**unit_outputs(), **unit_outputs("api"), **unit_outputs("web")}
+    reviewed_unit = lambda unit, verdict="READY": [unit_asks(1, unit), writes(unit_review(verdict, rows=UNIT_ROW if verdict != "READY" else "")), unit_says(1, verdict, unit)]
+    each = [*reviewed_unit("auth"), *reviewed_unit("api"), *reviewed_unit("web")]
+    rules_changed = ["@write", f"{CREATED_DIR}/construction/auth/functional-design/rules.md", "# rules, changed\n"]
+    open_fd = lambda state: state.replace("- [-] functional-design", "- [?] functional-design")
+    for label, state, units, steps in (
+            ("none", quiet, A_UNITS, []),
+            ("one", quiet, A_UNITS, reviewed_unit("auth")),
+            ("all", quiet, A_UNITS, each),
+            ("all_unchecked", quiet_unchecked, A_UNITS, each),
+            ("not_ready", quiet_unchecked, A_UNITS, [*reviewed_unit("auth", "NOT-READY"), *reviewed_unit("api"), *reviewed_unit("web")]),
+            ("stale", quiet_unchecked.replace("- **Guard Policy**: off (from scope feature)", "- **Guard Policy**: strict"), A_UNITS, [*each, rules_changed]),
+            ("stale_accepted", quiet_unchecked, A_UNITS, [*each, rules_changed]),
+            ("stale_recovered", quiet_unchecked.replace("- **Guard Policy**: off (from scope feature)", "- **Guard Policy**: strict"), A_UNITS,
+             [*each, rules_changed, unit_asks(2), writes(unit_review(n=2)), unit_says(2)]),
+            ("pending", quiet_unchecked, A_UNITS, [unit_asks(1), *reviewed_unit("api"), *reviewed_unit("web")]),
+            ("skipped", quiet_unchecked, A_UNITS, [skip_auth, *reviewed_unit("api"), *reviewed_unit("web")]),
+            ("of_a_kind", quiet_unchecked, A_UNITS.replace("kind: service", "kind: packaging"), [*reviewed_unit("api"), *reviewed_unit("web")]),
+            ("of_a_kind_unreviewed", quiet_unchecked, A_UNITS.replace("kind: service", "kind: packaging"), reviewed_unit("api")),
+            ("plan_empty", quiet_unchecked, "# Dependencies\n\n```yaml\nunits: []\n```\n", []),
+            ("plan_broken", quiet_unchecked, "# Dependencies\n\nNo block here.\n", []),
+            ("no_plan", quiet_unchecked, None, []),
+            ("no_plan_merged", quiet_unchecked, None,
+             [["@append", CREATED_SHARD, block("BOLT_STARTED", T(20), "**Bolt names**: auth, web", "**Batch number**: 1") + block("BOLT_COMPLETED", T(21), "**Bolt names**: auth, web", "**Batch number**: 1")]]),
+            ("no_plan_merged_reviewed", quiet_unchecked, None,
+             [["@append", CREATED_SHARD, block("BOLT_STARTED", T(20), "**Bolt names**: auth", "**Batch number**: 1") + block("BOLT_COMPLETED", T(21), "**Bolt names**: auth", "**Batch number**: 1")],
+              *reviewed_unit("auth")]),
+            ("stage_level", quiet_unchecked.replace("- [ ] units-generation \u2014 EXECUTE", "- [ ] units-generation \u2014 SKIP"), A_UNITS, [])):
+        files = designed(state=state, units=units, **three)
+        check_(f"review/gate/unit_{label}", files, [*steps, gate_fd])
+        check_(f"review/gate/unit_{label}_complete", files, [*steps, advance_fd], direct_skip)
+    # (A gate that opens or is approved here writes the state of the sensors over every unit's outputs, in the order
+    # the host lists the record's construction folder: the same for both engines on one host, and not from one host
+    # to another. Compared live.)
+    UNRECORDED.update(f"log/review/gate/unit_{label}" for label in ("all_unchecked", "no_plan_merged_reviewed", "no_plan_merged_stage_reviewed", "of_a_kind",
+                                                                    "pending_approved", "recovery_pending_approved", "skipped", "stale_accepted"))
+    # (The person's approval at the gate goes over a unit's review that never finished, and is recorded so; a
+    # unit's recovery review that never finished holds the gate; the person's words do not let it by under a
+    # strict policy.)
+    check_("review/gate/unit_pending_approved", designed(state=open_fd(quiet_unchecked), **three),
+           [unit_asks(1), *reviewed_unit("api"), *reviewed_unit("web"), person_said("Approve"), approve_fd])
+    check_("review/gate/unit_pending_approved_strict", designed(state=open_fd(quiet_unchecked.replace("- **Guard Policy**: off (from scope feature)", "- **Guard Policy**: strict")), **three),
+           [unit_asks(1), *reviewed_unit("api"), *reviewed_unit("web"), person_said("Approve"), approve_fd])
+    check_("review/gate/unit_two_pending", designed(state=quiet_unchecked, **three), [unit_asks(1), unit_asks(1, "api"), *reviewed_unit("web"), gate_fd])
+    strict_fd = quiet_unchecked.replace("- **Guard Policy**: off (from scope feature)", "- **Guard Policy**: strict")
+    check_("review/gate/unit_recovery_pending", designed(state=strict_fd, **three), [*each, rules_changed, unit_asks(2), gate_fd])
+    check_("review/gate/unit_recovery_pending_approved", designed(state=open_fd(quiet_unchecked), **three), [*each, rules_changed, unit_asks(2), person_said("Approve"), approve_fd])
+    check_("review/gate/unit_recovery_spent", designed(state=strict_fd, **three),
+           [*each, rules_changed, unit_asks(2), writes(unit_review(n=2)), unit_says(2), ["@write", f"{CREATED_DIR}/construction/auth/functional-design/rules.md", "# rules, again\n"], gate_fd])
+    check_("review/gate/unit_retry_pending", designed(state=quiet_unchecked, **three), [unit_asks(1), unit_asks(1, "auth", "--retry-pending"), *reviewed_unit("api"), *reviewed_unit("web"), gate_fd])
+    # (A unit's NOT-READY that no reviewer gave: the person's approval goes over it, and says so.)
+    check_("review/gate/unit_unfinished_verdict_approved", designed(state=open_fd(quiet_unchecked), **three),
+           [unit_asks(1), unit_asks(1, "auth", "--retry-pending"), unit_says(1, "NOT-READY"), *reviewed_unit("api"), *reviewed_unit("web"), person_said("Approve"), approve_fd])
+    # (With no plan, a review of the stage itself stands for the merged Bolts' units.)
+    stage_asks = lambda n, *more: ["review", "--stage", "functional-design", "--reviewer", arch_reviewer, "--iteration", str(n), *more]
+    merged_auth = ["@append", CREATED_SHARD, block("BOLT_STARTED", T(20), "**Bolt names**: auth", "**Batch number**: 1") + block("BOLT_COMPLETED", T(21), "**Bolt names**: auth", "**Batch number**: 1")]
+    check_("review/gate/unit_no_plan_merged_stage_reviewed", designed(state=quiet_unchecked, units=None, **three),
+           [merged_auth, stage_asks(1), writes(unit_review()), stage_asks(1, "--verdict", "READY"), gate_fd])
+    check_("review/gate/unit_plan_of_no_units_stage_reviewed", designed(state=quiet_unchecked, units="# Dependencies\n\n```yaml\nunits: []\n```\n", **three),
+           [stage_asks(1), writes(unit_review()), stage_asks(1, "--verdict", "READY"), gate_fd])
+    # (Under a strict policy the state verbs are fenced: the completion is asked directly.)
+    check_("review/gate/unit_recovery_pending_complete", designed(state=strict_fd, **three), [*each, rules_changed, unit_asks(2), advance_fd], direct_skip)
+    check_("review/gate/unit_recovery_spent_complete", designed(state=strict_fd, **three),
+           [*each, rules_changed, unit_asks(2), writes(unit_review(n=2)), unit_says(2), ["@write", f"{CREATED_DIR}/construction/auth/functional-design/rules.md", "# rules, again\n"], advance_fd],
+           direct_skip)
+    # (Merged Bolts named out of order, one with a request to dispatch again.)
+    check_("review/gate/unit_no_plan_merged_retry", designed(state=quiet_unchecked, units=None, **three),
+           [["@append", CREATED_SHARD, block("BOLT_STARTED", T(20), "**Bolt names**: web, auth", "**Batch number**: 1") + block("BOLT_COMPLETED", T(21), "**Bolt names**: web, auth", "**Batch number**: 1")],
+            unit_asks(1), unit_asks(1, "auth", "--retry-pending"), gate_fd])
+    check_("review/gate/unit_completion_carries_no_record", designed(state=quiet_unchecked, **three),
+           [unit_asks(1), *reviewed_unit("api"), *reviewed_unit("web"),
+            ["@append", CREATED_SHARD, block("REVIEW_COMPLETED", T(40), "**Stage**: functional-design", f"**Reviewer**: {arch_reviewer}", "**Unit**: auth", "**Iteration**: 1", "**Verdict**: READY",
+                                              f"**Request Fingerprint**: {auth_current}", f"**Artifact Fingerprint**: {auth_current}")], gate_fd])
     code_says = lambda n, verdict="READY", unit="auth", *more: unit_says(n, verdict, unit, *more, stage="code-generation")
     coded = lambda state=coding, **more: designed(state=state, **code_outputs(), **manifest_of("auth", "src/auth/"), **source, **more)
     strict_coding = coding.replace("- **Guard Policy**: off (from scope feature)", "- **Guard Policy**: strict")

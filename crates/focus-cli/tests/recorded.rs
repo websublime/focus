@@ -970,7 +970,8 @@ fn replay_audit(check: &Value, root: &Path) -> BTreeMap<String, String> {
     for step in steps {
         // A step that writes, changes or removes a file, as an agent would
         // between two commands: `@write <path> <text>`, `@edit <path> <old>
-        // <new>` and `@remove <path>` (a step that links one is in no
+        // <new>`, `@append <path> <text>` (a row a hand adds to a ledger)
+        // and `@remove <path>` (a step that links one is in no
         // recording). In the path `{REVIEW}` is the review file the last
         // command named (the one a request said to write, or the one a
         // verdict said the reviewer writes), and `{REVIEW_DIR}` that file's
@@ -979,7 +980,8 @@ fn replay_audit(check: &Value, root: &Path) -> BTreeMap<String, String> {
             .rsplit_once('/')
             .map_or("", |(folder, _)| folder)
             .to_owned();
-        if step[0] == "@write" || step[0] == "@remove" || step[0] == "@edit" {
+        if step[0] == "@write" || step[0] == "@remove" || step[0] == "@edit" || step[0] == "@append"
+        {
             let rel = step[1]
                 .as_str()
                 .unwrap()
@@ -998,6 +1000,10 @@ fn replay_audit(check: &Value, root: &Path) -> BTreeMap<String, String> {
                 let changed =
                     text.replacen(step[2].as_str().unwrap(), step[3].as_str().unwrap(), 1);
                 std::fs::write(&path, changed).unwrap();
+            } else if step[0] == "@append" {
+                let mut text = std::fs::read_to_string(&path).unwrap();
+                text.push_str(step[2].as_str().unwrap());
+                std::fs::write(&path, text).unwrap();
             } else {
                 std::fs::create_dir_all(path.parent().unwrap()).unwrap();
                 std::fs::write(&path, step[2].as_str().unwrap()).unwrap();

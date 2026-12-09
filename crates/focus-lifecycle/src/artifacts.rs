@@ -74,7 +74,7 @@ pub enum Dag {
 }
 
 impl Dag {
-    fn kind_of(&self, unit: &str) -> Option<&str> {
+    pub(crate) fn kind_of(&self, unit: &str) -> Option<&str> {
         match self {
             Self::Ok {
                 unit_kinds: Some(kinds),
