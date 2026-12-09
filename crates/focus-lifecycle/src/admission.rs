@@ -94,7 +94,7 @@ use focus_workspace::lock::WorkspaceLock;
 use focus_workspace::settings::Places;
 use focus_workspace::{Layout, env};
 
-use crate::artifacts::{produces_artifacts_exist, workspace_has_work};
+use crate::artifacts::{self, produces_artifacts_exist, workspace_has_work};
 use crate::change_control::{self, Accepted};
 use crate::review_receipts::{self, PendingState, Receipts};
 use crate::stage;
@@ -559,28 +559,108 @@ pub(crate) fn person_may_approve_over_unfinished_review(wf: &Workflow, state: &s
     !memory_strict_holds_guard_policy(wf, state)
 }
 
-/// `approvableUnfinishedReview`, for the stage: a request with no verdict
-/// yet that the person may approve over, the recovery review they asked for
-/// again included. (Upstream asks here too whether the result could not be
-/// verified, which still finishes first. The one caller has refused that
+/// `approvableUnfinishedReview`: a request of the stage's review, or of
+/// `unit`'s, with no verdict yet that the person may approve over, the
+/// recovery review they asked for again included. (Upstream asks here too
+/// whether the result could not be verified, which still finishes first.
+/// The one caller has refused that, for the stage and for every unit,
 /// before it asks this, so the test is not repeated.)
 fn approvable_unfinished_review(
     wf: &Workflow,
     state: &str,
     receipts: &Receipts,
     person: Option<&PersonApproval>,
+    unit: Option<&str>,
 ) -> bool {
     let Some(person) = person else {
         return false;
     };
-    if receipts.stage_pending.is_none() {
+    let pending = match unit {
+        None => receipts.stage_pending.as_ref(),
+        Some(unit) => receipts.unit_pending.get(unit),
+    };
+    if pending.is_none() {
         return false;
     }
-    if !receipts.awaiting_verdict.has("") || !person_may_approve_over_unfinished_review(wf, state) {
+    if !receipts.awaiting_verdict.has(unit.unwrap_or(""))
+        || !person_may_approve_over_unfinished_review(wf, state)
+    {
         return false;
     }
     person.over_unfinished_review.set(true);
     true
+}
+
+/// `noteVerdictNotFinished`, for the stage and its units: a verdict that
+/// is the NOT-READY no reviewer gave stands as before, and the person's
+/// approval over it is recorded and said as over a review that did not
+/// finish.
+fn note_verdict_not_finished(receipts: &Receipts, person: Option<&PersonApproval>) {
+    let Some(person) = person else {
+        return;
+    };
+    if receipts.unfinished_verdicts.keys().any(|scope| {
+        if scope.is_empty() {
+            receipts.stage_verdict.is_some()
+        } else {
+            receipts.unit_verdicts.has(scope)
+        }
+    }) {
+        person.over_unfinished_review.set(true);
+    }
+}
+
+/// `approvedOverUnfinishedReview`: the person approved `unit` at its
+/// Construction checkpoint as it was, over `slug`'s review that did not
+/// finish. Evidence upstream cannot read is no approval.
+///
+/// # Errors
+///
+/// What the checkpoint's readers do not read yet, each by name.
+fn approved_over_unfinished_review(
+    wf: &Workflow,
+    state: &str,
+    slug: &str,
+    unit: &str,
+) -> Result<bool> {
+    use crate::checkpoint;
+    if !crate::guard_refusal::construction_checkpoints_apply(wf, state) {
+        return Ok(false);
+    }
+    let artifacts::Dag::Ok { batches, units, .. } = artifacts::resolve_bolt_dag(wf) else {
+        return Ok(false);
+    };
+    if !units.iter().any(|known| known == unit) {
+        return Ok(false);
+    }
+    let ordered: Vec<String> = batches.into_iter().flatten().collect();
+    let kind = match checkpoint::kind_of(wf, state, unit, &ordered) {
+        Ok(kind) => kind,
+        Err(error) if error.detail::<checkpoint::Thrown>().is_some() => return Ok(false),
+        Err(error) => return Err(error),
+    };
+    match checkpoint::snapshot(wf, unit, kind, false) {
+        Ok(current) => Ok(
+            current.result.get("approved") == Some(&serde_json::Value::Bool(true))
+                && current
+                    .result
+                    .get("review_not_finished")
+                    .and_then(|said| said.get("stages"))
+                    .and_then(serde_json::Value::as_array)
+                    .is_some_and(|stages| stages.iter().any(|known| known.as_str() == Some(slug))),
+        ),
+        Err(error) if error.detail::<checkpoint::Thrown>().is_some() => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
+/// `Unit x` or `Units x, y` after a review's name, or nothing.
+fn units_scope(units: &[&str]) -> String {
+    match units {
+        [] => String::new(),
+        [unit] => format!(" for Unit {unit}"),
+        _ => format!(" for Units {}", units.join(", ")),
+    }
 }
 
 /// `reviewerPreconditionPrefix`.
@@ -591,10 +671,11 @@ fn reviewer_prefix(slug: &str, action: Action) -> String {
     }
 }
 
-/// `verifyReviewerPrecondition`, for a stage reviewed as one: a stage with
-/// a reviewer cannot open its gate or complete until the review ran, which
-/// a terminal verdict of the current attempt over the current outputs
-/// proves. Hard on the review having happened, soft on what it said.
+/// `verifyReviewerPrecondition`: a stage with a reviewer cannot open its
+/// gate or complete until the review ran, which a terminal verdict of the
+/// current attempt over the current outputs proves: the stage's own, or,
+/// for a stage that runs for each unit, each owing unit's. Hard on the
+/// review having happened, soft on what it said.
 ///
 /// A recovery of a stage already closed (`require_receipt` off) weighs what
 /// is pending and not whether a receipt exists. `action` is how the refusal
@@ -603,9 +684,9 @@ fn reviewer_prefix(slug: &str, action: Action) -> String {
 ///
 /// # Errors
 ///
-/// The review is owed, pending, unverifiable or stale: a guard's refusal.
-/// Or the stage runs for each unit, or writes source code: neither is
-/// weighed yet, and both are refused by name.
+/// The review is owed, pending, unverifiable or stale: a guard's refusal,
+/// or a unit's review is owed. Or the stage is a swarm's, or writes source
+/// code: neither is weighed yet, and both are refused by name.
 pub fn verify_reviewer(
     wf: &Workflow,
     carried: Carried<'_>,
@@ -617,16 +698,15 @@ pub fn verify_reviewer(
     let Some(reviewer) = stage::reviewer(stage) else {
         return Ok(());
     };
+    // A swarm's stage weighs its reviews under its declared class, and its
+    // settled units' merges stand for their source: neither is read yet,
+    // and the swarm is refused by name before the class is resolved.
+    crate::construction_gate::refuse_swarm(wf, state, stage)?;
     let class = resolve_review_class(wf, stage, state);
     if class == "none" {
         return Ok(());
     }
     let slug = stage.slug.as_str();
-    if stage::has_unit_marker(stage) || stage::is_per_unit(stage) {
-        bail!(
-            "\"{slug}\" runs for each unit and owes a review from {reviewer}: which units owe one is read off their rows and the plan of units, and Focus does not read those yet (units arrive with a later slice)."
-        );
-    }
     if stage::workspace_requires(stage) {
         bail!(
             "\"{slug}\" writes source code and owes a review from {reviewer}: whether the source is still the one reviewed is weighed against each unit's claims, and Focus does not read those yet (units arrive with a later slice)."
@@ -659,47 +739,85 @@ pub fn verify_reviewer(
     }
     let prefix = reviewer_prefix(slug, action);
     let pending = receipts.stage_pending;
+    let per_unit = stage::has_unit_marker(stage)
+        && !artifacts::uses_stage_level_per_unit_artifacts(
+            wf,
+            get_field(state, "Scope").unwrap_or_default(),
+            state,
+        );
     // A refusal here is a guard's, evaluated on the attempt with the
     // receipts just read.
-    let refuse = |code: &str, invariant: &str, message: &str| {
-        crate::guard_series::guard_refused(
-            wf,
-            state,
-            stage,
-            crate::guard_series::Refused {
-                code,
-                blocked_action: action.word(),
-                invariant,
-                user_message: message,
-                unit: None,
-            },
-            crate::guard_attempt::Options {
-                receipts: Some(receipts.clone()),
-                ..Default::default()
-            },
+    let refuse = |code: &str, invariant: &str, message: &str, unit: Option<&str>| {
+        refused(
+            wf, state, stage, action, &receipts, code, invariant, message, unit,
         )
     };
-    if let Some(pending) = pending.filter(|pending| pending.verification_failed) {
+    // A unit the person approved at its checkpoint as it was owes this
+    // stage no recovery review either.
+    let mut pending_recovery_units = Vec::new();
+    for (unit, unit_pending) in receipts.unit_pending.iter() {
+        if unit_pending.recovery && !approved_over_unfinished_review(wf, state, slug, unit)? {
+            pending_recovery_units.push(unit);
+        }
+    }
+    let verification_failed_units: Vec<&str> = receipts
+        .unit_pending
+        .iter()
+        .filter(|(_, unit_pending)| unit_pending.verification_failed)
+        .map(|(unit, _)| unit)
+        .collect();
+    if pending.is_some_and(|pending| pending.verification_failed)
+        || !verification_failed_units.is_empty()
+    {
+        let unit = match verification_failed_units.as_slice() {
+            [unit] => Some(*unit),
+            _ => None,
+        };
+        let scope = units_scope(&verification_failed_units);
+        let iteration = match unit {
+            None => pending.map_or(1.0, |pending| pending.iteration),
+            Some(unit) => receipts
+                .unit_pending
+                .get(unit)
+                .map_or(1.0, |pending| pending.iteration),
+        };
+        let unit_flag = unit.map_or_else(String::new, |unit| format!(" --unit {unit}"));
         let message = format!(
-            "{prefix} because the recorded review could not be verified and the review must be run again. Retry the pending request with `focus engine log review --stage {slug} --reviewer {reviewer} --iteration {} --retry-pending`, then record the verdict with the same command plus `--verdict <READY|NOT-READY>`.",
-            focus_js::num::to_string(pending.iteration)
+            "{prefix} because the recorded review{scope} could not be verified and the review must be run again. Retry the pending request with `focus engine log review --stage {slug}{unit_flag} --reviewer {reviewer} --iteration {} --retry-pending`, then record the verdict with the same command plus `--verdict <READY|NOT-READY>`.",
+            focus_js::num::to_string(iteration)
         );
         return Err(refuse(
             "REVIEW_EVIDENCE_MISSING",
             "A recorded review remains available and matches its completion.",
             &message,
+            unit,
         ));
     }
-    if pending.is_some_and(|pending| pending.recovery)
-        && !approvable_unfinished_review(wf, state, &receipts, carried.person)
-    {
+    // The person's own approval goes over a recovery review that never
+    // finished, as over any other unfinished review, unless their team
+    // locks it.
+    let held_recovery_units: Vec<&str> = pending_recovery_units
+        .into_iter()
+        .filter(|unit| {
+            !approvable_unfinished_review(wf, state, &receipts, carried.person, Some(unit))
+        })
+        .collect();
+    let stage_recovery_held = pending.is_some_and(|pending| pending.recovery)
+        && !approvable_unfinished_review(wf, state, &receipts, carried.person, None);
+    if stage_recovery_held || !held_recovery_units.is_empty() {
+        let scope = units_scope(&held_recovery_units);
         let message = format!(
-            "{prefix}: the recovery review is still in progress. Finish that review and record its result before presenting the gate or completing the stage."
+            "{prefix}: the recovery review{scope} is still in progress. Finish that review and record its result before presenting the gate or completing the stage."
         );
+        let unit = match held_recovery_units.as_slice() {
+            [unit] => Some(*unit),
+            _ => None,
+        };
         return Err(refuse(
             "REVIEW_RECOVERY_PENDING",
             "A pending recovery request receives its matching verdict.",
             &message,
+            unit,
         ));
     }
     // A recovery of a stage already closed asks no more: whether a receipt
@@ -707,19 +825,12 @@ pub fn verify_reviewer(
     if !require_receipt {
         return Ok(());
     }
-    // `noteVerdictNotFinished`: a verdict that is the NOT-READY no
-    // reviewer gave stands as before, and the person's approval over it is
-    // recorded and said as over a review that did not finish. (Upstream
-    // asks here too that the verdict still covers the outputs. An approval
-    // goes on only over one that does, or over an unfinished request, which
-    // marks it the same.)
-    if let Some(person) = carried.person
-        && receipts.unfinished_verdicts.has("")
-    {
-        person.over_unfinished_review.set(true);
+    note_verdict_not_finished(&receipts, carried.person);
+    if per_unit {
+        return verify_unit_reviews(wf, carried, stage, state, action, reviewer, &receipts);
     }
     if receipts.stage_verdict.is_some()
-        || approvable_unfinished_review(wf, state, &receipts, carried.person)
+        || approvable_unfinished_review(wf, state, &receipts, carried.person, None)
     {
         return Ok(());
     }
@@ -746,6 +857,7 @@ pub fn verify_reviewer(
                 "ARTIFACT_RECOVERY_SPENT",
                 "The current output remains covered by the bounded review attempt.",
                 &message,
+                None,
             ));
         }
         let message = format!(
@@ -755,19 +867,75 @@ pub fn verify_reviewer(
             "ARTIFACT_REVIEW_STALE",
             "The current output remains covered by reviewer evidence.",
             &message,
+            None,
         ));
     }
-    // `reviewerPreconditionError`.
+    Err(reviewer_precondition_error(
+        wf, state, stage, reviewer, &receipts, action,
+    ))
+}
+
+/// A refusal of the reviewer's guard, evaluated on the attempt with the
+/// receipts just read.
+#[allow(clippy::too_many_arguments)]
+fn refused(
+    wf: &Workflow,
+    state: &str,
+    stage: &Stage,
+    action: Action,
+    receipts: &Receipts,
+    code: &str,
+    invariant: &str,
+    message: &str,
+    unit: Option<&str>,
+) -> EngineError {
+    crate::guard_series::guard_refused(
+        wf,
+        state,
+        stage,
+        crate::guard_series::Refused {
+            code,
+            blocked_action: action.word(),
+            invariant,
+            user_message: message,
+            unit,
+        },
+        crate::guard_attempt::Options {
+            receipts: Some(receipts.clone()),
+            unit,
+            ..Default::default()
+        },
+    )
+}
+
+/// `reviewerPreconditionError`: the stage's review is owed.
+fn reviewer_precondition_error(
+    wf: &Workflow,
+    state: &str,
+    stage: &Stage,
+    reviewer: &str,
+    receipts: &Receipts,
+    action: Action,
+) -> EngineError {
+    let slug = stage.slug.as_str();
+    let prefix = reviewer_prefix(slug, action);
+    let pending = receipts.stage_pending;
     if let Some(pending) = pending.filter(|pending| pending.state == PendingState::RetryRequired) {
         let message = format!(
             "{prefix} because the review request is still waiting for a verifiable recorded result. Run `focus engine log review --stage {slug} --reviewer {reviewer} --iteration {} --retry-pending`, then record the verdict with the same command plus `--verdict <READY|NOT-READY>`.",
             focus_js::num::to_string(pending.iteration)
         );
-        return Err(refuse(
+        return refused(
+            wf,
+            state,
+            stage,
+            action,
+            receipts,
             "REVIEW_EVIDENCE_MISSING",
             "A pending review request receives a verifiable recorded result.",
             &message,
-        ));
+            None,
+        );
     }
     // A request that can never finish is requested again at its own pass.
     let ordinal = pending
@@ -784,11 +952,246 @@ pub fn verify_reviewer(
             "Cannot complete \"{slug}\" because {reviewer} has not reviewed the current output. Apply any fixes first, then request the review with `focus engine log review --stage {slug} --reviewer {reviewer} --iteration {ordinal}` and record its verdict with the same command plus `--verdict <READY|NOT-READY>`. After recording the verdict, do not edit this stage's output documents; include suggestions from a READY review in the approval summary instead."
         ),
     };
-    Err(refuse(
+    refused(
+        wf,
+        state,
+        stage,
+        action,
+        receipts,
         "REVIEW_EVIDENCE_MISSING",
         "Reviewer-bearing stages have current terminal review evidence.",
         &message,
-    ))
+        None,
+    )
+}
+
+/// The per-unit half of `verifyReviewerPrecondition`: each unit of the
+/// plan that owes the stage something owes it a review that stands, unless
+/// the stage was skipped for it, the person's approval goes over its
+/// unfinished request, or the person approved the unit at its checkpoint
+/// over that review. With no plan of units, the units whose Bolts merged
+/// owe one, or else the stage itself.
+///
+/// # Errors
+///
+/// The plan of units cannot be read, or a review is owed.
+#[allow(clippy::too_many_lines)]
+fn verify_unit_reviews(
+    wf: &Workflow,
+    carried: Carried<'_>,
+    stage: &Stage,
+    state: &str,
+    action: Action,
+    reviewer: &str,
+    receipts: &Receipts,
+) -> Result<()> {
+    let slug = stage.slug.as_str();
+    let prefix = reviewer_prefix(slug, action);
+    let saw_stage_review = receipts.stage_verdict.is_some();
+    let stage_owed = |receipts: &Receipts| -> Result<()> {
+        if !saw_stage_review
+            && !approvable_unfinished_review(wf, state, receipts, carried.person, None)
+        {
+            return Err(reviewer_precondition_error(
+                wf, state, stage, reviewer, receipts, action,
+            ));
+        }
+        Ok(())
+    };
+    let dag = artifacts::resolve_bolt_dag(wf);
+    let no_dag = matches!(dag, artifacts::Dag::None);
+    let review_units: Vec<String> = match &dag {
+        artifacts::Dag::Malformed { reason, detail } => bail!(
+            "{prefix}: its per-unit review set cannot be resolved because unit-of-work-dependency.md is {reason} ({detail}). Fix the fenced units block before {}.",
+            match action {
+                Action::Complete => "completing",
+                Action::PresentApprovalGate => "presenting the approval gate",
+            }
+        ),
+        artifacts::Dag::None => {
+            if receipts.merged_bolt_units.is_empty() {
+                return stage_owed(receipts);
+            }
+            if saw_stage_review {
+                return Ok(());
+            }
+            let mut merged = receipts.merged_bolt_units.clone();
+            merged.sort_by(|a, b| focus_js::order::cmp_utf16(a, b));
+            merged
+        }
+        artifacts::Dag::Ok { units, .. } if units.is_empty() => return stage_owed(receipts),
+        artifacts::Dag::Ok { units, .. } => {
+            // A unit pruned by its kind owes no output here, and one
+            // skipped for this stage wrote none: neither owes a review.
+            let rows = wf.events();
+            let skipped = crate::unit_lifecycle::snapshot(
+                &rows,
+                slug,
+                state,
+                &|_| None,
+                false,
+                &wf.install.graph,
+            )
+            .skipped;
+            units
+                .iter()
+                .filter(|unit| {
+                    !skipped.iter().any(|(known, _)| known == *unit)
+                        && !artifacts::filter_produces_by_kind(
+                            stage::produces_kinds(stage),
+                            &stage.produces,
+                            dag.kind_of(unit),
+                        )
+                        .is_empty()
+                })
+                .cloned()
+                .collect()
+        }
+    };
+    if review_units.is_empty() {
+        return Ok(());
+    }
+    // A unit the person approved at its checkpoint as it was, over this
+    // stage's review that did not finish, owes no verdict here either.
+    let mut missing: Vec<&str> = Vec::new();
+    for unit in &review_units {
+        if !receipts.unit_verdicts.has(unit)
+            && !approvable_unfinished_review(wf, state, receipts, carried.person, Some(unit))
+            && !approved_over_unfinished_review(wf, state, slug, unit)?
+        {
+            missing.push(unit);
+        }
+    }
+    if missing.is_empty() {
+        return Ok(());
+    }
+    let spent = |unit: &str| {
+        receipts
+            .unit_stale_progress
+            .get(unit)
+            .is_some_and(|progress| progress.recovery_spent)
+    };
+    let guidance_for = |units: &[&str]| -> Result<String> {
+        let unattended = crate::guard_refusal::unattended_says(env::var("UNATTENDED").as_deref());
+        let unit = match units {
+            [unit] => Some(*unit),
+            _ => None,
+        };
+        crate::guard_refusal::recovery_guidance(wf, state, slug, unit, unattended, None)
+            .map_err(EngineError::new)
+    };
+    let resets = crate::guard_refusal::request_changes_reset_is_executable(state, slug);
+    if no_dag {
+        let requests: Vec<String> = missing
+            .iter()
+            .filter(|unit| !spent(unit))
+            .map(|unit| {
+                let pending = receipts.unit_pending.get(unit);
+                let iteration = pending.map_or_else(
+                    || {
+                        receipts.unit_stale_progress.get(unit).map_or_else(
+                            || receipts.unit_iterations.get(unit).copied().unwrap_or(0.0) + 1.0,
+                            |progress| progress.next_iteration,
+                        )
+                    },
+                    |pending| pending.iteration,
+                );
+                let retry = if pending.is_some_and(|pending| pending.state == PendingState::RetryRequired) {
+                    " --retry-pending"
+                } else {
+                    ""
+                };
+                format!(
+                    "`focus engine log review --stage {slug} --unit {unit} --reviewer {reviewer} --iteration {}{retry}`",
+                    focus_js::num::to_string(iteration)
+                )
+            })
+            .collect();
+        let recovery_spent: Vec<&str> =
+            missing.iter().copied().filter(|unit| spent(unit)).collect();
+        let guidance = if requests.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "Run {} to request the missing per-unit review, then record each verdict with the same command plus `--verdict <READY|NOT-READY>`.",
+                requests.join(", then ")
+            )
+        };
+        let exhausted = if recovery_spent.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " Recovery was already spent for {}. {}{}",
+                recovery_spent.join(", "),
+                guidance_for(&recovery_spent)?,
+                if resets {
+                    " Only a human Request Changes decision resets that review attempt."
+                } else {
+                    ""
+                }
+            )
+        };
+        let one = missing.len() == 1;
+        bail!(
+            "{prefix}: merged Bolt unit{} {} {} no fresh recorded review. {guidance}{exhausted}",
+            if one { "" } else { "s" },
+            missing.join(", "),
+            if one { "has" } else { "have" },
+        );
+    }
+    let stale: Vec<&str> = missing
+        .iter()
+        .copied()
+        .filter(|unit| receipts.unit_stale.has(unit))
+        .collect();
+    let never_reviewed: Vec<&str> = missing
+        .iter()
+        .copied()
+        .filter(|unit| !receipts.unit_stale.has(unit))
+        .collect();
+    let recovery_available: Vec<&str> = stale.iter().copied().filter(|unit| !spent(unit)).collect();
+    let recovery_spent: Vec<&str> = stale.iter().copied().filter(|unit| spent(unit)).collect();
+    let mut guidance: Vec<String> = Vec::new();
+    if !recovery_available.is_empty() {
+        guidance.push(format!(
+            "For invalidated units with recovery available ({}), run `focus engine log review --stage {slug} --unit <unit> --reviewer {reviewer} --iteration <next ordinal>`, then record the verdict with the same command plus `--verdict <READY|NOT-READY>` and stop editing this stage's output documents, that unit's source-manifest.json, and that unit's claimed source paths.",
+            recovery_available.join(", ")
+        ));
+    }
+    if !recovery_spent.is_empty() {
+        guidance.push(format!(
+            "For units whose recovery was already spent ({}), the one recovery review was already used and their output changed again. {}{}",
+            recovery_spent.join(", "),
+            guidance_for(&recovery_spent)?,
+            if resets {
+                " Only a human Request Changes decision resets the review attempt; do not record that rejection on the human's behalf."
+            } else {
+                ""
+            }
+        ));
+    }
+    if !never_reviewed.is_empty() {
+        guidance.push(format!(
+            "For never-reviewed units ({}), run the normal `focus engine log review --stage {slug} --unit <unit> --reviewer {reviewer} --iteration <next ordinal>` request and record its verdict.",
+            never_reviewed.join(", ")
+        ));
+    }
+    let listed = |units: &[&str]| {
+        if units.is_empty() {
+            "none".to_owned()
+        } else {
+            units.join(", ")
+        }
+    };
+    bail!(
+        "{prefix} because {} of {} applicable units do not have a current review from {reviewer} ({}). Changed after review: {}. Not yet reviewed: {}. {}",
+        missing.len(),
+        review_units.len(),
+        missing.join(", "),
+        listed(&stale),
+        listed(&never_reviewed),
+        guidance.join(" ")
+    )
 }
 
 /// `verifyPipelineLinkPrecondition`: a pipeline stage owes its handoffs,
