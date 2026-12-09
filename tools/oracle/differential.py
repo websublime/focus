@@ -2891,9 +2891,17 @@ DEVIATIONS.update({
     r"state/record/delegated_worktree":
         "upstream walks the process tree to find which conversation is calling, and resolves a delegated worktree to "
         "the main checkout's intent; focus refuses and asks for the session",
-    "state/advance/construction":
-        "a Construction stage runs per unit of work with checkpoints, unit gates and swarms (M4): upstream admits "
-        "it with no unit DAG as a stage-level one; focus refuses the phase by name",
+    r"log/checkpoint/stage_(gate|complete|approve)_swarm(_unit_major)?":
+        "a Construction stage a swarm builds (Construction Execution: swarm, or an autonomous run) owes its units' "
+        "reviews whatever the review class says, and is settled by the swarm's batches and merges: upstream weighs "
+        "them; focus refuses the stage by name until it runs swarms",
+    "log/checkpoint/stage_gate_reviewed":
+        "a Construction stage that runs for each unit owes a review of each unit that the plan gives it: upstream "
+        "weighs each unit's receipts; focus refuses by name until it weighs them (M5, slice 5k-iii-f)",
+    "log/checkpoint/build_reject_autonomous":
+        "with Construction autonomous and its checkpoints off, the conductor rejects a Construction stage's gate "
+        "with no person at it (unless the review's recovery is spent): upstream records it; focus refuses the "
+        "rejection by name until it runs autonomous Construction",
     r"state/(advance/usage_ledger|skip/(route|unit)_usage_ledger)|jump/execute/units_usage_ledger":
         "a completion row carries the token usage the harness hooks folded into the usage ledger; upstream reads "
         "the ledger and adds the rollup fields; focus does not read it yet and refuses the completion while the "
@@ -7795,6 +7803,89 @@ def log_checks():
     check_("checkpoint/brief_of_a_unit_changes_accepted", two_units(),
            [*two_reviewed, completed, completed_api, authorized("true"), verify(), approve_auth, ["@write", "src/auth/new.ts", "x\n"], verify("api"),
             unit_brief("api"), unit_brief("auth"), stale_brief("first")])
+    # --- A Construction stage at its gate and when it completes: certified only over its units' approved
+    # checkpoints (one by one, every unit's; with the walking skeleton, the skeleton's) -----------------------------
+    gate_start = lambda slug="code-generation", *more: ["@state", "gate-start", slug, *more]
+    advanced = lambda slug="code-generation": ["@state", "advance", slug]
+    approved_gate = lambda slug="code-generation": ["@state", "approve", slug, "--user-input", "Approve"]
+    one_unit = "# Dependencies\n\n```yaml\nunits:\n  - name: auth\n    kind: service\n    depends_on: []\n```\n"
+    open_code = lambda state: state.replace("- [-] code-generation", "- [?] code-generation")
+    unchecked = lambda state: state.replace("- **Construction Checkpoints**: enabled", "- **Construction Checkpoints**: disabled")
+    stage_major = lambda state: state.replace("- **Construction Iteration**: unit-major", "- **Construction Iteration**: stage-major")
+    skeleton = lambda state: state.replace("- **Construction Checkpoints**: enabled", "- **Construction Checkpoints**: enabled\n- **Skeleton Stance**: on")
+    swarm = lambda state: state.replace("- **Construction Execution**: serial", "- **Construction Execution**: swarm")
+    ready_code = [completed, authorized("true"), verify()]
+    approved_auth = [ask(), said("Approve"), approve()]
+    direct_env = {"ALLOW_DIRECT_STATE_TRANSITIONS": "1"}
+    for label, state, units, steps in (
+            ("", unreviewed_code, A_UNITS, []),
+            ("_one_approved", unreviewed_code, A_UNITS, approved_auth),
+            ("_one_unit", unreviewed_code, one_unit, []),
+            ("_one_unit_approved", unreviewed_code, one_unit, approved_auth),
+            ("_unchecked", unchecked(unreviewed_code), A_UNITS, []),
+            ("_stage_major", stage_major(unreviewed_code), A_UNITS, []),
+            ("_stage_major_skeleton", skeleton(stage_major(unreviewed_code)), A_UNITS, []),
+            ("_skeleton", skeleton(unreviewed_code), A_UNITS, []),
+            ("_no_plan", unreviewed_code, None, []),
+            ("_swarm", swarm(stage_major(unreviewed_code)), A_UNITS, []),
+            ("_swarm_unit_major", swarm(unreviewed_code), A_UNITS, [])):
+        state = state.replace("- **Sensors**: on (from scope feature)", "- **Sensors**: off (set by a command)")
+        check_(f"checkpoint/stage_gate{label}", verified_code(with_command("true", state), units=units), [*ready_code, *steps, gate_start()])
+        check_(f"checkpoint/stage_complete{label}", verified_code(with_command("true", state), units=units), [*ready_code, *steps, advanced()], direct_env)
+        check_(f"checkpoint/stage_approve{label}", verified_code(with_command("true", open_code(state)), units=units), [*ready_code, *steps, said("Approve"), approved_gate()])
+    # (A rejection at the stage's gate; the stage's reviews owed unit by unit, weighed with a later slice; Build and
+    # Test after the units, with the walking skeleton and with the autonomy the person granted.)
+    sensors_off = lambda state: state.replace("- **Sensors**: on (from scope feature)", "- **Sensors**: off (set by a command)")
+    # (Per-unit outputs kept at the stage's level, the plan skipping units-generation; a plan with no units; a stage
+    # before Construction, with the walking skeleton still to build.)
+    stage_level = lambda state: state.replace("- [ ] units-generation \u2014 EXECUTE", "- [ ] units-generation \u2014 SKIP")
+    stage_outputs = {f"{CREATED_DIR}/construction/code-generation/{name}.md": f"# {name}\n" for name in ("code-generation-plan", "unit-test-instructions", "code-summary", "traceability")}
+    check_("checkpoint/stage_gate_stage_level", verified_code(with_command("true", sensors_off(stage_level(unreviewed_code))), **stage_outputs), [*ready_code, gate_start()])
+    check_("checkpoint/stage_gate_no_units", verified_code(with_command("true", sensors_off(unreviewed_code)), units="# Dependencies\n\n```yaml\nunits: []\n```\n"),
+           [completed, gate_start()])
+    check_("checkpoint/stage_complete_before_construction_skeleton", coded(skeleton(CREATED_STATE), **{f"{CREATED_DIR}/ideation/intent-capture/intent-statement.md": "# Intent\n"}),
+           [advanced("intent-capture")], direct_env)
+    # (With no reply from the person: the gate the conductor decides alone approves, any other refuses. The
+    # person's words at the conductor's gate are not recorded; their rejection there is still theirs.)
+    autonomous_line = lambda state: state.replace("- **Construction Execution**: serial", "- **Construction Execution**: serial\n- **Construction Autonomy Mode**: autonomous")
+    approved_one = verified_code(with_command("true", open_code(sensors_off(unreviewed_code))), units=one_unit)
+    check_("checkpoint/stage_approve_one_unit_approved_unsaid", approved_one, [*ready_code, *approved_auth, approved_gate()])
+    check_("checkpoint/stage_approve_one_unit_approved_words", approved_one, [*ready_code, *approved_auth, said("ship it"), approved_gate()])
+    check_("checkpoint/stage_reject_one_unit_approved", approved_one,
+           [*ready_code, *approved_auth, said("Request Changes"), said("more"), ["@state", "reject", "code-generation", "--feedback", "more"]])
+    check_("checkpoint/stage_approve_autonomous_first_unsaid", verified_code(with_command("true", open_code(sensors_off(autonomous_line(unchecked(unreviewed_code)))))),
+           [granted, completed, approved_gate()])
+    check_("checkpoint/stage_approve_autonomous_checkpoints_unsaid", verified_code(with_command("true", open_code(sensors_off(autonomous_line(stage_major(unreviewed_code)))))),
+           [granted, *ready_code, approved_gate()])
+    check_("checkpoint/stage_approve_skeleton_approved_unsaid", verified_code(with_command("true", open_code(sensors_off(skeleton(stage_major(unreviewed_code)))))),
+           [completed, authorized("true"), verify("auth", "--kind", "skeleton"), ask("--kind", "skeleton"), said("Approve"), approve("--kind", "skeleton"), approved_gate()])
+    check_("checkpoint/approve_before_construction_autonomous_unsaid",
+           coded(autonomous_line(CREATED_STATE).replace("- [-] intent-capture", "- [?] intent-capture"), **{f"{CREATED_DIR}/ideation/intent-capture/intent-statement.md": "# Intent\n"}),
+           [granted, ["@state", "approve", "intent-capture", "--user-input", "Approve"]])
+    check_("checkpoint/stage_gate_changed_after_an_approval", verified_code(with_command("true", sensors_off(unreviewed_code))),
+           [*ready_code, *approved_auth, ["@write", "src/auth/new.ts", "x\n"], gate_start(), gate_start()])
+    check_("checkpoint/stage_reject", verified_code(with_command("true", open_code(sensors_off(unreviewed_code)))),
+           [*ready_code, said("Request Changes"), said("more tests"), ["@state", "reject", "code-generation", "--feedback", "more tests"]])
+    check_("checkpoint/stage_gate_reviewed", verified_code(with_command("true", sensors_off(only_code))), [*reviewed_auth, *ready_code, gate_start()])
+    building = lambda state, *more: at_stage(sensors_off(state), "build-and-test", done=["intent-capture", *more],
+                                            skipped=["functional-design", "nfr-requirements", "nfr-design", "infrastructure-design"], phase="CONSTRUCTION")
+    autonomous_unchecked = lambda state: unchecked(state).replace("- **Construction Execution**: serial",
+                                                                  "- **Construction Execution**: serial\n- **Construction Autonomy Mode**: autonomous")
+    for label, state in (("", building(CREATED_STATE, "code-generation")), ("_skeleton", building(skeleton(stage_major(CREATED_STATE)), "code-generation")),
+                         ("_skeleton_code_pending", building(skeleton(stage_major(CREATED_STATE)))),
+                         ("_autonomous", building(autonomous_unchecked(CREATED_STATE), "code-generation"))):
+        files = verified_code(with_command("true", state), **{f"{CREATED_DIR}/construction/build-and-test/build-and-test-summary.md": "# Results\n"})
+        check_(f"checkpoint/build_complete{label}", files, [granted, advanced("build-and-test")], direct_env)
+        check_(f"checkpoint/build_gate{label}", files, [granted, gate_start("build-and-test")])
+        check_(f"checkpoint/build_approve_unsaid{label}", verified_code(with_command("true", open_code(state).replace("- [-] build-and-test", "- [?] build-and-test")),
+                                                                       **{f"{CREATED_DIR}/construction/build-and-test/build-and-test-summary.md": "# Results\n"}),
+               [granted, approved_gate("build-and-test")])
+        check_(f"checkpoint/build_approve{label}", verified_code(with_command("true", open_code(state).replace("- [-] build-and-test", "- [?] build-and-test")),
+                                                                **{f"{CREATED_DIR}/construction/build-and-test/build-and-test-summary.md": "# Results\n"}),
+               [granted, said("Approve"), approved_gate("build-and-test")])
+        check_(f"checkpoint/build_reject{label}", verified_code(with_command("true", open_code(state).replace("- [-] build-and-test", "- [?] build-and-test")),
+                                                               **{f"{CREATED_DIR}/construction/build-and-test/build-and-test-summary.md": "# Results\n"}),
+               [granted, said("Request Changes"), said("more"), ["@state", "reject", "build-and-test", "--feedback", "more"]])
     check_("checkpoint/verbs_not_ported", coded(), [["@bolt", verb, "--unit", "auth"] for verb in ("start", "complete", "fail", "abort", "set-autonomy", "swarm-checkpoint",
                                                                                                "dispatch-event", "hold-merge", "release-merge")])
     check_("checkpoint/status_flags", coded(), [["@bolt", "checkpoint"], ck("auth", "--kind", "nope"), ck("auth", "--kind"), ck("auth", "--action", "status", "--check-cmd", "npm test"),

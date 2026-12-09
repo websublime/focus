@@ -35,6 +35,7 @@ use focus_state::progress::{CheckboxState, count_checkboxes, parse_checkboxes, s
 use serde_json::{Map, Value, json};
 
 use crate::admission::{self, Action, Carried, PersonApproval};
+use crate::construction_gate;
 use crate::gate;
 use crate::presence;
 use crate::reply::{self, DecisionKind};
@@ -230,6 +231,7 @@ pub fn gate_start(wf: &Workflow, slug: &str, ask: &GateStart<'_>, operation: &st
     // carries its own, and what it notes is nobody's to read: the gate opens.
     let person_approves = ask.recovered
         && ask.person_approves
+        && !construction_gate::is_autonomous_gate(wf, &preflight, stage)?
         && (presence::human_presence_guard_disabled(wf) || presence::human_replied_since_gate(wf));
     let person_before = person_approves.then(PersonApproval::default);
     let person_under = person_approves.then(PersonApproval::default);
@@ -364,9 +366,14 @@ struct Decision {
     approval_input: Option<String>,
     /// The earlier stage whose approval covers this one.
     together: Option<String>,
+    /// The gate is one the conductor decides with no person at it
+    /// (autonomous Construction).
+    autonomous: bool,
 }
 
-/// `verifyApprovalDecision`: the person's approval, read as syntax.
+/// `verifyApprovalDecision`: the person's approval, read as syntax. At a
+/// gate the conductor decides alone (autonomous Construction), nobody's
+/// reply is asked for.
 fn verify_approval_decision(
     wf: &Workflow,
     content: &str,
@@ -374,7 +381,9 @@ fn verify_approval_decision(
     user_input: Option<&str>,
 ) -> Result<Decision, Refused> {
     let slug = &stage.slug;
-    let presence_off = presence::human_presence_guard_disabled(wf);
+    let autonomous = construction_gate::is_autonomous_gate(wf, content, stage)?;
+    // (Nobody's reply is weighed at a gate with no person at it.)
+    let presence_off = autonomous || presence::human_presence_guard_disabled(wf);
     let mut approval_input: Option<String> = user_input.map(|input| trim(input).to_owned());
     let together = if presence_off {
         None
@@ -461,6 +470,7 @@ fn verify_approval_decision(
     Ok(Decision {
         approval_input: approval_input.filter(|input| !input.is_empty()),
         together,
+        autonomous,
     })
 }
 
@@ -512,11 +522,11 @@ pub fn approve(
     let stage = wf.stage(slug)?;
     refuse_team_gate(&preflight, stage, unit)?;
     validate_slug_in_state(&preflight, slug, &[CheckboxState::AwaitingApproval])?;
-    admission::refuse_construction(stage)?;
-    verify_approval_decision(wf, &preflight, stage, user_input)?;
+    let preflight_decision = verify_approval_decision(wf, &preflight, stage, user_input)?;
     admission::verify_stage_artifacts(wf, stage, Action::Complete)?;
     admission::verify_summary_confirmation(wf, None, stage, &preflight)?;
     let preflight_backstop = !revision_backstop_disabled(wf)
+        && !preflight_decision.autonomous
         && !guard_policy_accepts_changes(wf, &preflight)
         && gate::unrecorded_revision_since_gate_open(wf, stage)?;
     if preflight_backstop {
@@ -530,7 +540,7 @@ pub fn approve(
     let decision = verify_approval_decision(wf, &content, stage, user_input)?;
     admission::verify_stage_artifacts(wf, stage, Action::Complete)?;
     admission::verify_summary_confirmation(wf, Some(&held), stage, &content)?;
-    let listed_together: Vec<String> = if decision.together.is_some() {
+    let listed_together: Vec<String> = if decision.together.is_some() || decision.autonomous {
         Vec::new()
     } else {
         match gate::approves_together_stages(&content, slug) {
@@ -546,6 +556,7 @@ pub fn approve(
         }
     };
     let backstop_now = !revision_backstop_disabled(wf)
+        && !decision.autonomous
         && !guard_policy_accepts_changes(wf, &content)
         && gate::unrecorded_revision_since_gate_open(wf, stage)?;
     if backstop_now && !preflight_backstop {
@@ -610,12 +621,15 @@ pub fn approve(
     // The person's own approval goes over a review that never finished:
     // the gate's row says so (`Review: not finished`), the person hears it
     // once, and the advance that follows weighs the same approval.
-    let person = PersonApproval::default();
+    // (At a gate the conductor decides alone nobody's approval goes over
+    // anything.)
+    let person_approval = PersonApproval::default();
+    let person = (!decision.autonomous).then_some(&person_approval);
     admission::admit(
         wf,
         Carried {
             held: Some(&held),
-            person: Some(&person),
+            person,
         },
         &content,
         stage,
@@ -654,6 +668,7 @@ pub fn approve(
                 gate_fields.push((PERSONS_WORDS_FIELD, words));
             }
         }
+        None if decision.autonomous => {}
         None => {
             if let Some(words) = presence::persons_gate_words(wf, slug) {
                 gate_fields.push((PERSONS_WORDS_FIELD, words));
@@ -664,7 +679,7 @@ pub fn approve(
     if let Some(accepted) = accepted_risks {
         gate_fields.push((decisions::FIELD, accepted));
     }
-    if person.over_unfinished_review() {
+    if person.is_some_and(PersonApproval::over_unfinished_review) {
         gate_fields.push(("Review", "not finished".to_owned()));
     }
     gate_fields.push(gate::brief_digest_field(wf, stage));
@@ -684,7 +699,7 @@ pub fn approve(
     ));
     wf.emit(&held, "STAGE_COMPLETED", &completed_fields)?;
     wf.write_state(&content)?;
-    if person.over_unfinished_review() {
+    if person.is_some_and(PersonApproval::over_unfinished_review) {
         // `unfinishedReviewNotice`.
         wf.say_change_notices(&[format!(
             "Approved. The {} review did not finish.",
@@ -693,15 +708,7 @@ pub fn approve(
     }
     let next = next_in_scope_stage(slug, definition, &wf.install.graph, Some(&content)).is_some();
     let answer = if next {
-        transitions::advance_locked(
-            wf,
-            &held,
-            slug,
-            None,
-            operation,
-            warning.as_deref(),
-            Some(&person),
-        )?
+        transitions::advance_locked(wf, &held, slug, None, operation, warning.as_deref(), person)?
     } else {
         transitions::complete_workflow_locked(
             wf,
@@ -710,7 +717,7 @@ pub fn approve(
             None,
             operation,
             warning.as_deref(),
-            Some(&person),
+            person,
         )?
     };
     Ok(answer)
@@ -741,7 +748,11 @@ pub fn reject(wf: &Workflow, slug: &str, ask: &Reject<'_>, _operation: &str) -> 
         slug,
         &[CheckboxState::AwaitingApproval, CheckboxState::InProgress],
     )?;
-    admission::refuse_construction(stage)?;
+    // (Autonomous Construction rejects with no person at the gate, its
+    // checkpoints off.)
+    if get_field(&content, "Construction Checkpoints") != Some("enabled") {
+        construction_gate::refuse_autonomous_gate(wf, &content, stage, "reject at")?;
+    }
     refuse_directive_marker(wf)?;
     // The person's exact pick at this gate decides against a rejection.
     let reject_pick =
