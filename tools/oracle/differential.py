@@ -7472,6 +7472,11 @@ def log_checks():
         files = designed(state=state, units=units, **three)
         check_(f"review/gate/unit_{label}", files, [*steps, gate_fd])
         check_(f"review/gate/unit_{label}_complete", files, [*steps, advance_fd], direct_skip)
+    # (A gate that opens or is approved here writes the state of the sensors over every unit's outputs, in the order
+    # the host lists the record's construction folder: the same for both engines on one host, and not from one host
+    # to another. Compared live.)
+    UNRECORDED.update(f"log/review/gate/unit_{label}" for label in ("all_unchecked", "no_plan_merged_reviewed", "no_plan_merged_stage_reviewed", "of_a_kind",
+                                                                    "pending_approved", "recovery_pending_approved", "skipped", "stale_accepted"))
     # (The person's approval at the gate goes over a unit's review that never finished, and is recorded so; a
     # unit's recovery review that never finished holds the gate; the person's words do not let it by under a
     # strict policy.)
