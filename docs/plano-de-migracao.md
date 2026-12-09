@@ -4458,7 +4458,7 @@ Em `focus-lifecycle::review_brief`, o brief de uma unit deixa de ser recusado: c
 | Verificação | Resultado |
 | --- | --- |
 | Diferencial, a fonte de code-generation | 47 verificações, todas iguais, comparadas ao vivo (a fonte do projeto é a árvore inteira, que uma gravação não guarda). `gate-start` e `advance` com nenhuma e todas as units revistas, a fonte de uma unit mudada (estrita, aceite, recuperada, recuperação por acabar e gasta), um caminho fora dos claims mudado (estrito, aceite, desfeito), a fronteira partida, uma só unit revista; a pesagem desligada; a aprovação por cima da recuperação por acabar. Com a stage começada pelo motor: limpa, um caminho reclamado, um e muitos por reclamar (estrito e aceite, com um nome que vira o texto), ficheiros do motor e ao lado deles, ficheiros removidos, a mudança desfeita com todas e com nem todas as units revistas, uma unit por rever; e o início que não se lê (unit a unit), estrito, aceite e sem plano de units; um caminho por reclamar depois das revisões, uma pasta ao lado do workspace, um caminho mudado e um novo, onze caminhos |
-| Diferencial, tudo | VERIFIED_ALL |
+| Diferencial, tudo | 5 307 verificações: 5 058 iguais, 249 desvios declarados, 0 diferentes; gravadas de novo, menos as dos checkpoints, as dos oito gates da fatia anterior e as 47 desta, que se comparam ao vivo |
 | `cargo test` | O teste dos desvios em `crates/focus-cli/tests/state.rs`, sem o caso da fonte |
 
 ### O que M4 não levantou
