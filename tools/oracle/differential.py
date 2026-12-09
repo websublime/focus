@@ -7583,6 +7583,19 @@ def log_checks():
     unit_major_start = from_start.replace("- **Construction Iteration**: stage-major", "- **Construction Iteration**: unit-major")
     code_check("baseline_unavailable", unit_major_start, [*started("strict"), *code_each, advance_cg], direct_skip, **intent_statement)
     code_check("baseline_unavailable_accepted", unit_major_start, [*started(), *code_each, advance_cg], direct_skip, **intent_statement)
+    # (A path outside the claims added after every review; a folder named like the workspace and not it; a changed
+    # path beside a new one, told in order; eleven paths, one past what is told by name; no plan of units, where the
+    # stage's own review stands and the units' attribution is not asked.)
+    for label, policy, steps in (
+            ("unclaimed_after_the_reviews", "strict", [*code_each, unclaimed_moved]),
+            ("beside_the_workspace", "strict", [["@write", "aidlcx/run.sh", "x\n"], *code_each]),
+            ("unclaimed_changed_and_new", "strict", [["@write", "src/main.ts", "export const a = 2;\n"], ["@write", "src/aaa/new.ts", "x\n"], *code_each]),
+            ("unclaimed_eleven", "strict", [*[["@write", f"src/other/f{n:02}.ts", "x\n"] for n in range(11)], *code_each])):
+        code_check(f"baseline_{label}", from_start, [*started(policy), *steps, advance_cg], direct_skip, **intent_statement, **{"src/main.ts": "export const a = 1;\n"})
+    code_stage_asks = lambda *more: ["review", "--stage", "code-generation", "--reviewer", arch_reviewer, "--iteration", "1", *more]
+    code_check("baseline_unavailable_no_plan", unit_major_start, [*started("strict"), code_stage_asks(), writes(unit_review()), code_stage_asks("--verdict", "READY"), advance_cg], direct_skip,
+               units=None, **intent_statement)
+    code_check("boundary_unbindable", fenced_code, [*code_each, ["@write", ".aidlc-source-paths.json", "{"], ["@write", ".git/HEAD", "ref: refs/heads/main\n"], advance_cg], direct_skip)
     UNRECORDED.update(f"log/review/gate/code_{label}" for label in code_checks)
     manifest_file = f"{CREATED_DIR}/construction/auth/code-generation/source-manifest.json"
     check_("review/verdict/unit_source_manifest_changed", coded(strict_coding),
