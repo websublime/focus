@@ -96,10 +96,12 @@ use focus_workspace::{Layout, env};
 
 use crate::artifacts::{self, produces_artifacts_exist, workspace_has_work};
 use crate::change_control::{self, Accepted};
-use crate::review_receipts::{self, PendingState, Receipts};
+use crate::review_receipts::{self, Baseline, PendingState, Receipts};
 use crate::stage;
 use crate::summary_evidence::{self, Evidence};
 use crate::workflow::Workflow;
+use focus_evidence::source::listing;
+use focus_evidence::source::unit;
 
 /// What the action is: closing the stage, or opening its approval gate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -707,11 +709,6 @@ pub fn verify_reviewer(
         return Ok(());
     }
     let slug = stage.slug.as_str();
-    if stage::workspace_requires(stage) {
-        bail!(
-            "\"{slug}\" writes source code and owes a review from {reviewer}: whether the source is still the one reviewed is weighed against each unit's claims, and Focus does not read those yet (units arrive with a later slice)."
-        );
-    }
     let receipts = review_receipts::fresh(
         wf,
         state,
@@ -820,6 +817,63 @@ pub fn verify_reviewer(
             unit,
         ));
     }
+    // The source the newest review saw against the source now. (A settled
+    // swarm's merges stand for its source upstream: the swarm is refused
+    // above.) One exception to the workspace-wide comparison: after a
+    // change no unit claimed is taken back, what still differs from the
+    // stage's start may be covered whole by units' fresh claims.
+    let source_freshness_off = env::var("SKIP_SOURCE_FRESHNESS").as_deref() == Some("1");
+    let weighs_source = stage::workspace_requires(stage);
+    let baseline_unclaimed = if weighs_source {
+        unclaimed_since_baseline(wf, &receipts)
+    } else {
+        None
+    };
+    let reconciled = receipts.source_stale
+        && per_unit
+        && baseline_unclaimed.as_ref().is_some_and(Vec::is_empty)
+        && {
+            let dag = artifacts::resolve_bolt_dag(wf);
+            let applicable: Vec<&String> = match &dag {
+                artifacts::Dag::Ok { units, .. } => units
+                    .iter()
+                    .filter(|unit| {
+                        !artifacts::filter_produces_by_kind(
+                            stage::produces_kinds(stage),
+                            &stage.produces,
+                            dag.kind_of(unit),
+                        )
+                        .is_empty()
+                    })
+                    .collect(),
+                _ => Vec::new(),
+            };
+            !applicable.is_empty()
+                && applicable.iter().all(|unit| {
+                    receipts.unit_verdicts.has(unit)
+                        && receipts.fresh_unit_claims.has(unit)
+                        && !receipts.unit_stale.has(unit)
+                })
+        };
+    if weighs_source && !source_freshness_off && receipts.source_stale && !reconciled {
+        // The person's own approval goes over the recovery review of that
+        // changed source when it never finished.
+        let stale_unit = receipts.newest_source_unit.as_deref();
+        let stale_recovery = match stale_unit {
+            None => pending.is_some_and(|pending| pending.recovery),
+            Some(unit) => receipts
+                .unit_pending
+                .get(unit)
+                .is_some_and(|pending| pending.recovery),
+        };
+        if !(stale_recovery
+            && approvable_unfinished_review(wf, state, &receipts, carried.person, stale_unit))
+        {
+            return Err(stale_source_error(
+                wf, state, stage, reviewer, &receipts, action,
+            )?);
+        }
+    }
     // A recovery of a stage already closed asks no more: whether a receipt
     // exists is what closing it asked.
     if !require_receipt {
@@ -827,7 +881,20 @@ pub fn verify_reviewer(
     }
     note_verdict_not_finished(&receipts, carried.person);
     if per_unit {
-        return verify_unit_reviews(wf, carried, stage, state, action, reviewer, &receipts);
+        let every_unit_reviewed =
+            verify_unit_reviews(wf, carried, stage, state, action, reviewer, &receipts)?;
+        if every_unit_reviewed && weighs_source && !source_freshness_off {
+            return verify_source_attribution(
+                wf,
+                carried,
+                stage,
+                state,
+                reviewer,
+                &receipts,
+                baseline_unclaimed.as_deref(),
+            );
+        }
+        return Ok(());
     }
     if receipts.stage_verdict.is_some()
         || approvable_unfinished_review(wf, state, &receipts, carried.person, None)
@@ -965,12 +1032,241 @@ fn reviewer_precondition_error(
     )
 }
 
+/// The paths that differ from the listing the stage started from, or are
+/// new since, that are not the engine's own and that no unit's fresh claim
+/// covers, sorted; `None` when there is no baseline to compare, or no
+/// listing of the source now.
+fn unclaimed_since_baseline(wf: &Workflow, receipts: &Receipts) -> Option<Vec<String>> {
+    let (Baseline::Ready(recorded), Some(current)) =
+        (&receipts.source_baseline, &receipts.current_source_listing)
+    else {
+        return None;
+    };
+    let baseline = listing::recorded_under_current_boundary(recorded, current);
+    let mut changed: Vec<&str> = Vec::new();
+    for (key, entry) in baseline.iter() {
+        if !listing::entries_equal(current.get(key), Some(entry)) {
+            changed.push(key);
+        }
+    }
+    for (key, _) in current.iter() {
+        if !baseline.has(key) {
+            changed.push(key);
+        }
+    }
+    // `aidlcOwnedSourceKey`: the engine's own files at the project's root
+    // (its ignore block, its instructions file, a second tool's install)
+    // are no unit's to claim.
+    let owned = focus_workspace::scan::engine_owned_paths(&wf.layout.project);
+    let engine_owns = |key: &str| {
+        listing::split_path_key(key).is_some_and(|(repo, path)| {
+            repo.is_empty()
+                && owned.iter().any(|entry| {
+                    path == entry
+                        || path
+                            .strip_prefix(entry.as_str())
+                            .is_some_and(|rest| rest.starts_with('/'))
+                })
+        })
+    };
+    let mut unclaimed: Vec<String> = changed
+        .into_iter()
+        .filter(|key| {
+            !engine_owns(key)
+                && !receipts
+                    .fresh_unit_claims
+                    .iter()
+                    .any(|(_, claims)| unit::claim_covers(key, claims))
+        })
+        .map(str::to_owned)
+        .collect();
+    unclaimed.sort_by(|a, b| focus_js::order::cmp_utf16(a, b));
+    Some(unclaimed)
+}
+
+/// `staleSourcePreconditionError`: the source is not the one the newest
+/// review saw.
+///
+/// # Errors
+///
+/// The way on for a spent recovery cannot be evaluated.
+fn stale_source_error(
+    wf: &Workflow,
+    state: &str,
+    stage: &Stage,
+    reviewer: &str,
+    receipts: &Receipts,
+    action: Action,
+) -> Result<EngineError> {
+    let slug = stage.slug.as_str();
+    let recovery_spent = receipts
+        .source_stale_progress
+        .is_some_and(|progress| progress.recovery_spent);
+    let resets = crate::guard_refusal::request_changes_reset_is_executable(state, slug);
+    let guidance = || {
+        let unattended = crate::guard_refusal::unattended_says(env::var("UNATTENDED").as_deref());
+        crate::guard_refusal::recovery_guidance(wf, state, slug, None, unattended, None)
+            .map_err(EngineError::new)
+    };
+    let refuse = |code: &str, invariant: &str, message: &str| {
+        refused(
+            wf, state, stage, action, receipts, code, invariant, message, None,
+        )
+    };
+    Ok(match receipts.source_stale_reason {
+        Some("boundary-unbindable") => refuse(
+            "SOURCE_BOUNDARY_UNBINDABLE",
+            "Reviewed source is bound to a reproducible workspace boundary.",
+            &format!(
+                "Refusing to complete \"{slug}\": the reviewed source boundary could not be fingerprinted, so this is not evidence that application source changed. Repair .focus-source-paths.json or the workspace source boundary, then record a fresh review by {reviewer}. {}{}",
+                guidance()?,
+                if recovery_spent && resets {
+                    " Only a human Request Changes decision resets the review attempt; do not record that rejection on the human's behalf."
+                } else {
+                    ""
+                }
+            ),
+        ),
+        Some("source-unreadable") => refuse(
+            "SOURCE_REVIEW_STALE",
+            "The current source remains covered by reviewer evidence.",
+            &format!(
+                "Refusing to complete \"{slug}\": the project source could not be read on this machine to check it against the review by {reviewer}; nothing is known to have changed. Run `/focus --doctor`, which names the path that could not be read, fix that path, then try again."
+            ),
+        ),
+        _ if recovery_spent => refuse(
+            "SOURCE_RECOVERY_SPENT",
+            "The current source remains covered by the bounded review attempt.",
+            &format!(
+                "Refusing to complete \"{slug}\": the workspace source changed again after the one recovery review by {reviewer} (source-fingerprint mismatch). {} {}",
+                guidance()?,
+                if resets {
+                    "Only a human Request Changes decision resets the review attempt; do not record that rejection on the human's behalf."
+                } else {
+                    ""
+                }
+            ),
+        ),
+        _ => refuse(
+            "SOURCE_REVIEW_STALE",
+            "The current source remains covered by reviewer evidence.",
+            &format!(
+                "Cannot complete \"{slug}\" because the project source changed after {reviewer} reviewed it. Ask {reviewer} to review the current source once more and record the verdict, or revert the source change, then try again."
+            ),
+        ),
+    })
+}
+
+/// The attribution a per-unit stage that writes source owes once every
+/// unit's review stands: each path that changed since the stage started is
+/// one a reviewed unit claims. Under a Guard Policy that accepts changes,
+/// what changed outside the units is kept and said once.
+///
+/// # Errors
+///
+/// The stage's start cannot be compared, or a path no unit claims changed,
+/// under a strict policy.
+fn verify_source_attribution(
+    wf: &Workflow,
+    carried: Carried<'_>,
+    stage: &Stage,
+    state: &str,
+    reviewer: &str,
+    receipts: &Receipts,
+    baseline_unclaimed: Option<&[String]>,
+) -> Result<()> {
+    let slug = stage.slug.as_str();
+    let name = stage::name(stage);
+    let accepts = crate::gates::guard_policy_accepts_changes(wf, state);
+    if matches!(
+        receipts.source_baseline,
+        Baseline::Unbindable | Baseline::Invalid
+    ) {
+        if accepts {
+            return observe_change_control(
+                wf,
+                carried.held,
+                state,
+                &[Accepted {
+                    checkpoint: "review-receipt",
+                    stage: slug,
+                    unit: None,
+                    changed: None,
+                    recorded: "(stage start unavailable)",
+                    current: "(not checked)",
+                    notice: &format!(
+                        "I could not check {name} for files changed outside the units on this machine; carrying on."
+                    ),
+                }],
+            );
+        }
+        bail!(
+            "Refusing to complete \"{slug}\": the record of what this stage started from is missing or does not match on this machine, so changes outside the units cannot be checked. Restart the stage with `/focus --stage {slug}` to check again from here."
+        );
+    }
+    let (Some(unclaimed), Some(current)) = (baseline_unclaimed, &receipts.current_source_listing)
+    else {
+        return Ok(());
+    };
+    if unclaimed.is_empty() {
+        return Ok(());
+    }
+    let rendered: Vec<String> = unclaimed
+        .iter()
+        .take(10)
+        .map(|key| {
+            let (repo, path) = key.split_once('\0').unwrap_or(("", key));
+            listing::inert_path(&if repo.is_empty() {
+                path.to_owned()
+            } else {
+                format!("{repo}/{path}")
+            })
+        })
+        .collect();
+    let more = if unclaimed.len() > 10 {
+        format!(" and {} more", unclaimed.len() - 10)
+    } else {
+        String::new()
+    };
+    if accepts {
+        let entries: Vec<String> = unclaimed
+            .iter()
+            .map(|key| format!("{key}\t{}", current.get(key).unwrap_or("-")))
+            .collect();
+        return observe_change_control(
+            wf,
+            carried.held,
+            state,
+            &[Accepted {
+                checkpoint: "review-receipt",
+                stage: slug,
+                unit: None,
+                changed: Some(&rendered),
+                recorded: "(outside the units)",
+                current: &format!("sha256:{}", listing::sha256(&entries.join("\n"))),
+                notice: &format!(
+                    "These files changed outside any unit's work in {name}: {}{more}. Kept them.",
+                    rendered.join(", ")
+                ),
+            }],
+        );
+    }
+    bail!(
+        "Refusing to complete \"{slug}\": {} application-source path(s) changed during this stage run that no reviewed unit's source manifest claims ({}{more}). Add each path to the owning unit's source-manifest.json and record that unit's one bounded stale-receipt recovery review (focus engine log review --stage {slug} --unit <unit> --reviewer {reviewer} --iteration <next ordinal>, then --verdict <READY|NOT-READY>), or revert the change. Unclaimed source changes fail closed (RFC #662).",
+        unclaimed.len(),
+        rendered.join(", ")
+    )
+}
+
 /// The per-unit half of `verifyReviewerPrecondition`: each unit of the
 /// plan that owes the stage something owes it a review that stands, unless
 /// the stage was skipped for it, the person's approval goes over its
 /// unfinished request, or the person approved the unit at its checkpoint
 /// over that review. With no plan of units, the units whose Bolts merged
 /// owe one, or else the stage itself.
+///
+/// Answers whether every unit that owes a review has one: only then is the
+/// source's attribution weighed.
 ///
 /// # Errors
 ///
@@ -984,7 +1280,7 @@ fn verify_unit_reviews(
     action: Action,
     reviewer: &str,
     receipts: &Receipts,
-) -> Result<()> {
+) -> Result<bool> {
     let slug = stage.slug.as_str();
     let prefix = reviewer_prefix(slug, action);
     let saw_stage_review = receipts.stage_verdict.is_some();
@@ -1010,16 +1306,20 @@ fn verify_unit_reviews(
         ),
         artifacts::Dag::None => {
             if receipts.merged_bolt_units.is_empty() {
-                return stage_owed(receipts);
+                stage_owed(receipts)?;
+                return Ok(false);
             }
             if saw_stage_review {
-                return Ok(());
+                return Ok(false);
             }
             let mut merged = receipts.merged_bolt_units.clone();
             merged.sort_by(|a, b| focus_js::order::cmp_utf16(a, b));
             merged
         }
-        artifacts::Dag::Ok { units, .. } if units.is_empty() => return stage_owed(receipts),
+        artifacts::Dag::Ok { units, .. } if units.is_empty() => {
+            stage_owed(receipts)?;
+            return Ok(false);
+        }
         artifacts::Dag::Ok { units, .. } => {
             // A unit pruned by its kind owes no output here, and one
             // skipped for this stage wrote none: neither owes a review.
@@ -1049,7 +1349,7 @@ fn verify_unit_reviews(
         }
     };
     if review_units.is_empty() {
-        return Ok(());
+        return Ok(false);
     }
     // A unit the person approved at its checkpoint as it was, over this
     // stage's review that did not finish, owes no verdict here either.
@@ -1063,7 +1363,7 @@ fn verify_unit_reviews(
         }
     }
     if missing.is_empty() {
-        return Ok(());
+        return Ok(true);
     }
     let spent = |unit: &str| {
         receipts
