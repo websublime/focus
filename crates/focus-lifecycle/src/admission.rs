@@ -156,7 +156,7 @@ pub fn assert_not_archived(state: &str, operation: &str) -> Result<()> {
 
 impl Action {
     /// The action as a refusal names it (`ReviewerPreconditionAction`).
-    fn word(self) -> &'static str {
+    pub(crate) fn word(self) -> &'static str {
         match self {
             Self::Complete => "complete",
             Self::PresentApprovalGate => "present-approval-gate",
@@ -846,21 +846,6 @@ pub fn verify_pipeline_link(wf: &Workflow, stage: &Stage) -> Result<()> {
     ))
 }
 
-/// What stands in for Construction's checkpoints, units and swarms (M4).
-///
-/// # Errors
-///
-/// The stage is a Construction stage.
-pub fn refuse_construction(stage: &Stage) -> Result<()> {
-    if stage.phase == "construction" {
-        bail!(
-            "\"{}\" is a Construction stage, which runs per unit of work with checkpoints, unit gates and swarms: Focus does not run Construction yet. Skip the stage, or wait for the units milestone.",
-            stage.slug
-        );
-    }
-    Ok(())
-}
-
 /// `verifyGateOpeningGuards`: what opening a gate checks.
 ///
 /// # Errors
@@ -899,9 +884,10 @@ pub fn admit(
     approving: bool,
 ) -> Result<()> {
     assert_not_archived(state, operation)?;
-    refuse_construction(stage)?;
+    crate::construction_gate::refuse_swarm(wf, state, stage)?;
     if action != Action::Complete {
         verify_gate_opening_guards(wf, carried, stage, state)?;
+        crate::construction_gate::verify_checkpoints(wf, carried, state, stage, action)?;
         return Ok(());
     }
     let already_completed = parse_checkboxes(state)
@@ -912,6 +898,9 @@ pub fn admit(
         verify_summary_confirmation(wf, carried.held, stage, state)?;
         verify_pipeline_link(wf, stage)?;
         verify_reviewer(wf, carried, stage, state, Action::Complete, true)?;
+        if !already_completed {
+            crate::construction_gate::verify_checkpoints(wf, carried, state, stage, action)?;
+        }
         return Ok(());
     }
     verify_reviewer(
@@ -926,6 +915,7 @@ pub fn admit(
         verify_stage_artifacts(wf, stage, Action::Complete)?;
         verify_summary_confirmation(wf, carried.held, stage, state)?;
         verify_pipeline_link(wf, stage)?;
+        crate::construction_gate::verify_checkpoints(wf, carried, state, stage, action)?;
     }
     Ok(())
 }
@@ -1182,14 +1172,6 @@ mod tests {
         assert!(weigh(&reviewed, Action::Complete, false).is_ok());
         let unreviewed = stage_of(json!({"slug": "u", "phase": "inception", "name": "U"}));
         assert!(weigh(&unreviewed, Action::Complete, true).is_ok());
-        let construction = stage_of(json!({"slug": "c", "phase": "construction", "name": "C"}));
-        assert!(
-            refuse_construction(&construction)
-                .unwrap_err()
-                .message()
-                .contains("is a Construction stage")
-        );
-        assert!(refuse_construction(&unreviewed).is_ok());
         let _ = std::fs::remove_dir_all(root);
     }
 

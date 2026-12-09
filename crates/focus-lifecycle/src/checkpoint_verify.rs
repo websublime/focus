@@ -180,10 +180,10 @@ pub(crate) fn require_ready(wf: &Workflow, current: &Snapshot) -> Result<()> {
 /// `approvedUnitChanges`: the changes to approved units' work that their
 /// Guard Policy accepted, for every approved unit but `except`. Evidence
 /// that cannot be read is unfinished work, and gives none.
-fn approved_unit_changes(
+pub(crate) fn approved_unit_changes(
     wf: &Workflow,
     state: &str,
-    except: &str,
+    except: Option<&str>,
 ) -> Vec<(&'static str, AcceptedChange)> {
     if !construction_checkpoints_apply(wf, state) {
         return Vec::new();
@@ -194,7 +194,7 @@ fn approved_unit_changes(
     let first = batches.iter().flatten().next().cloned();
     let mut accepted = Vec::new();
     for unit in &units {
-        if unit == except {
+        if Some(unit.as_str()) == except {
             continue;
         }
         let Ok(skeleton_on) = skeleton_on(wf, state) else {
@@ -467,7 +467,7 @@ fn verify_once(
         withdraw_protected_questions(wf, held)?;
         let current = snapshot(wf, unit, kind, person_allows)?;
         require_ready(wf, &current)?;
-        let mut changes = approved_unit_changes(wf, &current.state, unit);
+        let mut changes = approved_unit_changes(wf, &current.state, Some(unit));
         changes.extend(current.accepted.iter().cloned());
         if !changes.is_empty() {
             change_control::governed_guard_policy(wf, held, &current.state)?;
