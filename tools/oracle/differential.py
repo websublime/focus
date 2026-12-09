@@ -2921,13 +2921,9 @@ DEVIATIONS.update({
     r"review-brief/(context|review)/decided_a_list_for_a_text":
         "the same row read by the tool that shows a stage's findings to its next reviewer: upstream reads the list "
         "as text and shows the finding as decided; focus refuses to show a list it could not read whole",
-    "review-brief/review/unit_of_a_stage_that_runs_for_each":
-        "the brief of one unit of a stage that runs for each unit depends on whether the approval ahead is the "
-        "unit's own (its team's gate, or its Construction checkpoint): upstream reads that off the units' gates; "
-        "focus refuses the brief by name until it reads units (M5, slice 5)",
-    r"review-brief/(context|summary)/units_found_by_listing":
-        "the units of a stage that runs for each unit, when no plan names them, are the folders found under "
-        "construction/: upstream shows their lists in the order the host lists that folder in, which no two file "
+    r"review-brief/(context|summary)/units_found_by_listing|log/checkpoint/brief_of_a_unit_plan_broken":
+        "the units of a stage that runs for each unit, when no plan names them (or its DAG does not resolve), are the "
+        "folders found under construction/: upstream shows their lists in the order the host lists that folder in, which no two file "
         "systems agree on; focus shows them by name (with a plan, both show its order, and that is compared)",
     "state/gates/findings_decisions_a_list_for_a_text":
         "the same row read at the gate, where the decisions a gate records are made from the list of findings: "
@@ -7764,6 +7760,41 @@ def log_checks():
     check_("checkpoint/ask_autonomous_with_a_reply_unasked", verified_code(autonomous_code), [granted, *ready_to_ask, approve()])
     check_("checkpoint/ask_over_unfinished_review", coded(with_command("true"), **bound),
            [code_asks(1), completed, authorized("true"), person_spoke, verify("auth", "--over-unfinished-review"), approve(), ck(), approve()])
+    # --- The brief of one unit: before its checkpoint is approved the approval ahead is the unit's own, and the
+    # brief shows only that unit's review; after it, a unit named is only where the run is, and the brief is the
+    # stage's final one, with every unit's review ----------------------------------------------------------------
+    unit_brief = lambda unit, why="first": ["@review-brief", "review", "--stage", "code-generation", "--why", why, "--unit", unit]
+    two_units = lambda state=only_code: verified_code(state, **manifest_of("api", "src/web/"), **code_outputs("api"))
+    check_("checkpoint/brief_of_a_unit", two_units(),
+           [*two_reviewed, completed, completed_api, authorized("true"), verify(), unit_brief("auth"), unit_brief("api"), unit_brief(""), stale_brief("first"),
+            ask(), said("Approve"), approve(), unit_brief("auth"), unit_brief("api")])
+    check_("checkpoint/brief_of_a_unit_rejected", two_units(),
+           [*two_reviewed, completed, authorized("true"), verify(), ask(), said("Request Changes"), reject("--reason", "x"), unit_brief("auth")])
+    check_("checkpoint/brief_of_a_unit_unverified", two_units(), [*two_reviewed, unit_brief("auth"), unit_brief("api")])
+    check_("checkpoint/brief_of_a_unit_skeleton", two_units(only_code.replace("- **Construction Checkpoints**: enabled", "- **Construction Checkpoints**: enabled\n- **Skeleton Stance**: on")),
+           [*two_reviewed, unit_brief("auth"), unit_brief("api")])
+    check_("checkpoint/brief_of_a_unit_disabled", two_units(only_code.replace("- **Construction Checkpoints**: enabled", "- **Construction Checkpoints**: disabled")),
+           [*two_reviewed, unit_brief("auth")])
+    check_("checkpoint/brief_of_a_unit_outside_the_plan", two_units(), [*two_reviewed, unit_brief("nope"), unit_brief("../x"), unit_brief("Auth")])
+    check_("checkpoint/brief_of_a_unit_stale", two_units(),
+           [*two_reviewed, ["@write", "src/auth/new.ts", "x\n"], code_asks(2), unit_brief("auth", "stale"), unit_brief("api", "stale")])
+    check_("checkpoint/brief_of_a_unit_no_state", two_units(), [*two_reviewed, ["@remove", f"{CREATED_DIR}/aidlc-state.md"], unit_brief("auth")])
+    skeleton_code = only_code.replace("- **Construction Checkpoints**: enabled", "- **Construction Checkpoints**: enabled\n- **Skeleton Stance**: on")
+    check_("checkpoint/brief_of_a_unit_skeleton_approved", two_units(skeleton_code),
+           [*two_reviewed, completed, authorized("true"), verify("auth", "--kind", "skeleton"), ask("--kind", "skeleton"), said("Approve"), approve("--kind", "skeleton"),
+            unit_brief("auth"), unit_brief("api")])
+    check_("checkpoint/brief_of_a_unit_no_plan", designed(state=only_code, units=None, **code_outputs(), **code_outputs("api"), **manifest_of("auth", "src/auth/"), **source),
+           [unit_brief("auth")])
+    check_("checkpoint/brief_of_a_unit_plan_broken", two_units(), [*two_reviewed, ["@write", f"{CREATED_DIR}/inception/units-generation/unit-of-work-dependency.md", A_UNITS.replace("depends_on: []", "depends_on: [web]")], unit_brief(""),
+                                                                  unit_brief("auth")])
+    check_("checkpoint/brief_of_a_unit_team", two_units(), [*two_reviewed, ["@write", f"{CREATED_DIR}/aidlc-state.md", only_code + "- **Unit Ownership**: team\n"], unit_brief("auth")])
+    check_("checkpoint/brief_of_a_unit_ledger_unreadable", two_units(), [*two_reviewed, unit_brief("auth")],
+           edits=[lambda tree: os.makedirs(tree.path(f"{CREATED_DIR}/audit/zz-other.md"), exist_ok=True)])
+    # (Another unit approved, whose work then changed under a Guard Policy that accepts it: the change is said at
+    # that unit's own brief and at the final one, not at another unit's.)
+    check_("checkpoint/brief_of_a_unit_changes_accepted", two_units(),
+           [*two_reviewed, completed, completed_api, authorized("true"), verify(), approve_auth, ["@write", "src/auth/new.ts", "x\n"], verify("api"),
+            unit_brief("api"), unit_brief("auth"), stale_brief("first")])
     check_("checkpoint/verbs_not_ported", coded(), [["@bolt", verb, "--unit", "auth"] for verb in ("start", "complete", "fail", "abort", "set-autonomy", "swarm-checkpoint",
                                                                                                "dispatch-event", "hold-merge", "release-merge")])
     check_("checkpoint/status_flags", coded(), [["@bolt", "checkpoint"], ck("auth", "--kind", "nope"), ck("auth", "--kind"), ck("auth", "--action", "status", "--check-cmd", "npm test"),

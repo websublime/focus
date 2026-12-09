@@ -3554,7 +3554,7 @@ Os seis buracos repetiram-se até morrerem, com os dois mutantes novos das linha
 
 | Desvio | Original | Focus | Onde |
 | --- | --- | --- | --- |
-| O brief de uma unit de uma stage por unit | Depende de a aprovação à frente ser a da própria unit (o gate da equipa, o checkpoint de Construction), lido dos gates das units | Recusa pelo nome até à fatia 5. Sem unit nomeada, o gate final mostra a revisão de todas, e isso compara-se | `review-brief/review/unit_of_a_stage_that_runs_for_each` |
+| O brief de uma unit de uma stage por unit | Depende de a aprovação à frente ser a da própria unit (o gate da equipa, o checkpoint de Construction), lido dos gates das units | Recusa pelo nome até à fatia 5k-iii-d, que lê o checkpoint da unit e deixa de ser desvio (o gate de uma equipa continua recusado pelo nome, pelos leitores de linhas). Sem unit nomeada, o gate final mostra a revisão de todas, e isso compara-se | `review-brief/review/unit_of_a_stage_that_runs_for_each` (hoje igual) |
 | A revisão de recuperação de uma unit presa à sua fonte | Diz que ficheiros da fonte mudaram, lendo os snapshots da unit | Recusa pelo nome até à fatia 5; levantado na 5k-ii-e, compara igual | `review-brief/review/stale_recovery_of_a_unit_bound_to_its_source` |
 | A decisão editada à mão e as units encontradas a listar | Os da 3e-v-a, agora também em `review` e `summary` | Os mesmos | `review-brief/(context\|review)/decided_a_list_for_a_text`, `review-brief/(context\|summary)/units_found_by_listing` |
 
@@ -3829,7 +3829,8 @@ A fatia junta coisas de tamanhos muito diferentes: verbos de `state` que não t�
 | 5k-iii-a. O estado de um checkpoint de unit | `focus engine bolt checkpoint --action status`: `loadConstructionEvidence` e `snapshot` inteiros (as stages por unit que o caminho corre, a evidência de cada uma, a impressão digital sobre ela, a verificação e a sua prova, a aprovação, a revisão que espera); os outros verbos de `bolt` e as outras ações do checkpoint recusados pelo nome | Nada: `bolt` não existia | Feita (abaixo) |
 | 5k-iii-b. Verificar o checkpoint de uma unit | `bolt checkpoint --action verify`: o comando que a pessoa autorizou corrido contra o trabalho da unit, a prova escrita antes e depois, a segunda volta de uma verificação que muda os ficheiros da unit, a linha `CHECKPOINT_VERIFICATION_RECORDED`; as mudanças que a Guard Policy aceita nesta unit e nas outras já aprovadas (`approvedUnitChanges`), gravadas e ditas uma vez | A recusa pelo nome de `--action verify` | Feita (abaixo) |
 | 5k-iii-c. A decisão da pessoa sobre um checkpoint | A pergunta protegida (criar, guardar a resposta que o turno humano lê, também noutra conversa, exigi-la, gastá-la), o que a fatia 11 também usa, trazido para aqui; `bolt checkpoint --action ask`, `approve` e `reject` | A recusa pelo nome das três ações e de uma pergunta protegida no turno humano | Feita (abaixo) |
-| 5k-iii-d em diante | Os recibos por unit na admissão e o brief de uma unit, e uma stage de Construction em `advance` e nos gates | O limite 1 de M3 | Por fazer, por esta ordem; parte-se quando lá chegar |
+| 5k-iii-d. O brief de uma unit | `review-brief review --unit` numa stage por unit: a aprovação à frente é a da própria unit (`unitOwnApproval`) enquanto o seu checkpoint de Construction espera pela pessoa, e o brief mostra só a revisão e as mudanças aceites dessa unit; aprovado o checkpoint, sem checkpoints ou fora do DAG, é o brief final da stage | A recusa pelo nome do brief de uma unit | Feita (abaixo) |
+| 5k-iii-e em diante | Os recibos por unit na admissão, e uma stage de Construction em `advance` e nos gates | O limite 1 de M3 | Por fazer, por esta ordem; parte-se quando lá chegar |
 
 ### Fatia 5a: `lookup`, `acknowledge-compaction` e `practices-event`
 
@@ -4371,6 +4372,24 @@ O diferencial assenta três diferenças de forma (`SHAPES`): o desafio aleatóri
 | Diferencial, os checkpoints | 138 verificações: 136 iguais e os 2 desvios declarados, ao vivo. `ask` sobre o checkpoint verificado e por verificar, com as palavras da revisão; `approve` e `reject` com a resposta certa, de outra conversa, de outro desafio, de outro alvo, com a escolha trocada, sem resposta, com a autonomia, com a pessoa que falou por cima da revisão; o motivo de `--reason` e das palavras; sem sessão |
 | Diferencial, tudo | 5 130 verificações: 4 887 iguais, 243 desvios declarados, 0 diferentes; gravadas de novo (4 840 repetidas por `cargo test`), menos as dos checkpoints, que se comparam ao vivo |
 | `cargo test` | `the_checkpoints_decision_waits_for_its_question` em `crates/focus-cli/tests/bolt.rs`; o digest do alvo, a caixa que pergunta e as palavras de um pedido de mudança, em testes unitários |
+
+### Fatia 5k-iii-d: o brief de uma unit
+
+**O que existe.** Em `focus-lifecycle::checkpoint`, `approval_is_units_own`, o porte de `unitOwnApproval` de `aidlc-review-brief.ts`, e `kind_of` (`constructionCheckpointKind`). A aprovação que uma stage por unit tem à frente é a da própria unit quando as units são de uma equipa (o seu gate), ou quando os checkpoints de Construction se aplicam, a unit está no DAG e o seu checkpoint (de skeleton, para a primeira unit com o walking skeleton ligado) ainda não está aprovado. Um estado que não se lê, um DAG que não resolve, uma unit fora dele e um checkpoint que o original não consegue ler são o gate final, como o `catch` do original os toma. Para separar o que o original lança do que o Focus ainda não lê, os erros que o próprio leitor do checkpoint lança (o nome da unit, o registo, o ledger que não se lê, a unit fora do DAG, uma stage desconhecida) levam um detalhe (`Thrown`); uma recusa pelo nome não o leva, e passa.
+
+Em `focus-lifecycle::review_brief`, o brief de uma unit deixa de ser recusado: com a aprovação da própria unit à frente, mostra só a revisão dessa unit; senão, a de todas. As mudanças que a Guard Policy aceitou (`acceptedReviewChanges`) são, numa stage por unit, só as da unit nomeada (e nenhuma, para uma unit dada como nada).
+
+**Desvios deliberados.** Sai `review-brief/review/unit_of_a_stage_that_runs_for_each`, que já comparava igual com os checkpoints desligados; o seu teste passa a dizer que o brief de uma unit sem checkpoint é o final (`a_units_brief_without_its_checkpoint_is_the_final_one`). O brief de uma unit com o DAG partido mostra as units achadas pela listagem de `construction/`, e entra no desvio que já o declarava (`units_found_by_listing`).
+
+**O que a mutação encontrou.** 13 mutantes sobre o código novo (a equipa, os checkpoints que não se aplicam, o DAG, a unit fora dele, o tipo do checkpoint, a aprovação, o erro lançado, o estado que não se lê, a unit dada como nada, a unit das mudanças aceites e o seu filtro, a unit dos contextos). Morreram 10, depois de acrescentar o checkpoint de skeleton aprovado, a equipa e o ledger que não se lê. Ficam 3: o DAG partido, que só se distingue pela ordem das units achadas pela listagem, que é o desvio declarado; o estado que não se lê, que o brief não alcança (a ferramenta já não abre o trabalho sem ele); e a unit dada como nada, que nenhum DAG tem.
+
+**Verificado.**
+
+| Verificação | Resultado |
+| --- | --- |
+| Diferencial, o brief de uma unit | 16 verificações novas: 15 iguais e uma no desvio da listagem. Duas units revistas e verificadas, antes e depois da aprovação, a rejeição, sem verificação, o skeleton e o skeleton aprovado, os checkpoints desligados, a unit fora do plano, com `..` e com maiúscula, a revisão velha, sem estado, sem plano, o plano partido, a equipa, o ledger que não se lê, as mudanças aceites de outra unit aprovada |
+| Diferencial, tudo | 5 144 verificações: 4 901 iguais, 243 desvios declarados, 0 diferentes; gravadas de novo, menos as dos checkpoints, que se comparam ao vivo |
+| `cargo test` | `a_units_brief_without_its_checkpoint_is_the_final_one` em `crates/focus-cli/tests/review_brief.rs` |
 
 ### O que M4 não levantou
 

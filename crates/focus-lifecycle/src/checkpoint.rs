@@ -605,7 +605,9 @@ fn read_rows(wf: &Workflow) -> Result<Vec<ShardEvent>> {
         .ledger()
         .read_events(&wf.selector(), &wf.invoker, Some(&mut unreadable))?;
     if !unreadable.is_empty() {
-        bail!("Construction checkpoint audit evidence is unreadable.");
+        return Err(thrown(
+            "Construction checkpoint audit evidence is unreadable.",
+        ));
     }
     Ok(rows)
 }
@@ -656,6 +658,72 @@ fn current_source(wf: &Workflow) -> Result<Option<WorkspaceSource>> {
     crate::review_pending::current_source(wf)
 }
 
+/// What upstream's checkpoint reader throws itself (`loadConstructionEvidence`
+/// and `snapshot`): a reader that catches it takes it as no checkpoint. A
+/// refusal of what Focus does not read carries no such detail, and is never
+/// taken so.
+#[derive(Debug)]
+pub(crate) struct Thrown;
+
+fn thrown(message: impl Into<String>) -> EngineError {
+    EngineError::with_detail(message, Thrown)
+}
+
+/// `constructionCheckpointKind`: the walking skeleton's first unit stops at
+/// the skeleton checkpoint; every other unit at its own.
+///
+/// # Errors
+///
+/// The scopes or the harness manifest cannot be read, for a stance that
+/// depends on the scope.
+pub(crate) fn kind_of(wf: &Workflow, state: &str, unit: &str, units: &[String]) -> Result<Kind> {
+    Ok(
+        if crate::checkpoint_verify::skeleton_on(wf, state)?
+            && units.first().map(String::as_str) == Some(unit)
+        {
+            Kind::Skeleton
+        } else {
+            Kind::Unit
+        },
+    )
+}
+
+/// `unitOwnApproval`: whether the approval a stage that runs for each unit
+/// comes before is the unit's own: its team's gate, or its Construction
+/// checkpoint before the person approves it. The stage's final gate covers
+/// every unit, so a unit named there is only where the run is. A state that
+/// cannot be read, a unit outside the DAG and a checkpoint that cannot be
+/// read are that final gate, as upstream catches them.
+///
+/// # Errors
+///
+/// What the checkpoint's readers do not read yet, each by name.
+pub fn approval_is_units_own(wf: &Workflow, unit: &str) -> Result<bool> {
+    let Ok(state) = wf.read_state() else {
+        return Ok(false);
+    };
+    if is_team_unit_ownership(&state) {
+        return Ok(true);
+    }
+    if !construction_checkpoints_apply(wf, &state) {
+        return Ok(false);
+    }
+    let Dag::Ok { units, .. } = artifacts::resolve_bolt_dag(wf) else {
+        return Ok(false);
+    };
+    if !units.iter().any(|known| known == unit) {
+        return Ok(false);
+    }
+    let Ok(kind) = kind_of(wf, &state, unit, &units) else {
+        return Ok(false);
+    };
+    match snapshot(wf, unit, kind, false) {
+        Ok(current) => Ok(current.result.get("approved") != Some(&Value::Bool(true))),
+        Err(error) if error.detail::<Thrown>().is_some() => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
 /// `resolveConstructionCheckpoint`: the unit's checkpoint of `kind`, as
 /// `bolt checkpoint --action status` prints it.
 ///
@@ -703,11 +771,13 @@ pub(crate) fn snapshot(
     person_allows: bool,
 ) -> Result<Snapshot> {
     if let Some(error) = validate_unit_name(unit) {
-        bail!("{error}");
+        return Err(thrown(error));
     }
     // `loadConstructionEvidence`.
     let (Some(root), Some(intent)) = (wf.record_dir(), active_intent_uuid(&wf.layout, None)) else {
-        bail!("Construction checkpoint requires an active intent record.");
+        return Err(thrown(
+            "Construction checkpoint requires an active intent record.",
+        ));
     };
     let state = wf.read_state()?;
     if is_team_unit_ownership(&state) {
@@ -739,10 +809,16 @@ pub(crate) fn snapshot(
 
     let (units, unit_kind) = match &dag {
         Dag::Ok { units, .. } => (units, dag_kind(&dag, unit)),
-        _ => bail!("Unit \"{unit}\" is not in the authoritative unit DAG."),
+        _ => {
+            return Err(thrown(format!(
+                "Unit \"{unit}\" is not in the authoritative unit DAG."
+            )));
+        }
     };
     if !units.iter().any(|known| known == unit) {
-        bail!("Unit \"{unit}\" is not in the authoritative unit DAG.");
+        return Err(thrown(format!(
+            "Unit \"{unit}\" is not in the authoritative unit DAG."
+        )));
     }
     let mut errors: Vec<String> = Vec::new();
     let enabled = construction_checkpoints_apply(wf, &state);
@@ -838,7 +914,9 @@ pub(crate) fn snapshot(
 
     for slug in &stages {
         let Some(node) = wf.install.stage(slug) else {
-            bail!("Unknown per-unit Construction stage \"{slug}\".");
+            return Err(thrown(format!(
+                "Unknown per-unit Construction stage \"{slug}\"."
+            )));
         };
         let floor = crate::run_floor::latest(&rows, slug, true, Some(unit), false, graph);
         floors.push((slug.clone(), floor.clone()));
