@@ -4435,7 +4435,7 @@ Em `focus-lifecycle::review_brief`, o brief de uma unit deixa de ser recusado: c
 | Verificação | Resultado |
 | --- | --- |
 | Diferencial, a revisão de cada unit | 50 verificações, todas iguais. `gate-start` e `advance` de functional-design com três units e nenhuma, uma ou todas revistas, com e sem checkpoints, NOT-READY, saídas mudadas com a política estrita, aceites e recuperadas, um pedido por acabar, uma unit saltada, uma unit podada pelo tipo, revista ou não, um plano vazio, partido ou nenhum, Bolts com merge revistos ou não, saídas ao nível da stage; e `approve` com a pessoa por cima de um pedido por acabar e de uma recuperação por acabar, com e sem a política estrita; dois pedidos por acabar, uma recuperação por acabar e gasta, um pedido a repetir, uma conclusão sem registo; o veredicto que ninguém deu, a revisão da stage com Bolts com merge ou com um plano sem units, a recuperação por acabar e gasta na conclusão pedida diretamente, e Bolts fora de ordem com um pedido a repetir |
-| Diferencial, tudo | VERIFIED_ALL |
+| Diferencial, tudo | 5 260 verificações: 5 010 iguais, 250 desvios declarados, 0 diferentes; gravadas de novo, menos as dos checkpoints, que se comparam ao vivo |
 | `cargo test` | O teste dos desvios em `crates/focus-cli/tests/state.rs`, agora com a fonte de code-generation |
 
 ### O que M4 não levantou
