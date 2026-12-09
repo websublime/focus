@@ -216,7 +216,7 @@ fn approved_unit_changes(
 
 /// `constructionSkeletonOn`: the work begins with a walking skeleton, by its
 /// own stance or its scope's.
-fn skeleton_on(wf: &Workflow, state: &str) -> Result<bool> {
+pub(crate) fn skeleton_on(wf: &Workflow, state: &str) -> Result<bool> {
     match get_field(state, "Skeleton Stance") {
         Some("on") => Ok(true),
         Some("scope-dependent") => {

@@ -329,14 +329,20 @@ fn the_two_briefs_are_printed_and_the_gate_s_is_kept() {
     let _ = fs::remove_dir_all(root);
 }
 
-/// Deliberate deviation: the brief of one unit of a stage that runs for
-/// each unit depends on whether the approval ahead is the unit's own.
-/// Upstream reads it off the units' gates; Focus refuses it by name.
+/// The brief of one unit of a stage that runs for each unit shows only that
+/// unit's review when the approval ahead is the unit's own (its
+/// Construction checkpoint, not yet approved). With no checkpoints, a unit
+/// named is only where the run is: the brief is the stage's final one.
 #[test]
-fn what_a_brief_would_read_of_units_is_refused_by_name() {
+fn a_units_brief_without_its_checkpoint_is_the_final_one() {
     let root = project("brief-units");
+    let final_one = shown(&brief(
+        &root,
+        &["review", "--stage", "functional-design", "--why", "first"],
+    ));
+    assert!(final_one.starts_with("**Stage:** Functional Design\n"));
     assert_eq!(
-        refusal(&brief(
+        shown(&brief(
             &root,
             &[
                 "review",
@@ -348,15 +354,7 @@ fn what_a_brief_would_read_of_units_is_refused_by_name() {
                 "api"
             ],
         )),
-        "The brief of one unit of \"functional-design\" depends on whether the approval ahead is the unit's own (its team's gate, or its Construction checkpoint), which is read off the units' gates: Focus does not read those yet (units arrive with a later slice)."
-    );
-    // (With no unit named, the stage's final gate shows every unit's.)
-    assert!(
-        shown(&brief(
-            &root,
-            &["review", "--stage", "functional-design", "--why", "first"],
-        ))
-        .starts_with("**Stage:** Functional Design\n")
+        final_one
     );
     let _ = fs::remove_dir_all(root);
 }

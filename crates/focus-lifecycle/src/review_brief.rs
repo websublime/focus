@@ -135,9 +135,9 @@ fn fallback(artifact: &str, id: String, said: &str) -> Finding {
 ///
 /// # Errors
 ///
-/// What the lists of the stage do not read; a unit of a stage that runs
-/// for each unit, and a unit's recovery review bound to its source, by
-/// name.
+/// What the lists of the stage do not read; what a unit's Construction
+/// checkpoint does not read yet, and a unit's recovery review bound to its
+/// source, by name.
 pub fn review_brief(
     wf: &Workflow,
     stage: &Stage,
@@ -146,15 +146,13 @@ pub fn review_brief(
     fallback_finding: Option<&str>,
 ) -> Result<String> {
     let per_unit = stage::is_per_unit(stage);
-    if per_unit && unit.is_some_and(|unit| !unit.is_empty()) {
-        bail!(
-            "The brief of one unit of \"{}\" depends on whether the approval ahead is the unit's own (its team's gate, or its Construction checkpoint), which is read off the units' gates: Focus does not read those yet (units arrive with a later slice).",
-            stage.slug
-        );
-    }
-    // (The final gate of a stage that runs for each unit shows every
-    // unit's review.)
-    let context_unit = if per_unit { None } else { unit };
+    // A unit's own approval shows only that unit's review; the stage's final
+    // gate shows every unit's, the findings its approval accepts.
+    let own = match unit.filter(|unit| !unit.is_empty()) {
+        Some(named) if per_unit => crate::checkpoint::approval_is_units_own(wf, named)?,
+        _ => false,
+    };
+    let context_unit = if per_unit && !own { None } else { unit };
     let mut contexts: Vec<Shown> = review_derived::contexts(wf, stage, context_unit)?
         .into_iter()
         .map(|context| Shown {
@@ -234,9 +232,10 @@ pub fn review_brief(
     ];
     // What moved since the verdict and was let through by the Guard
     // Policy: the verdict above is the reviewer's, these lines say what
-    // changed after it. (A unit's own brief says only that unit's; that
-    // brief is refused above.)
-    for (notice, changed) in accepted_review_changes(wf, &stage.slug) {
+    // changed after it. The final gate of a stage that runs for each unit
+    // names no unit, and says every unit's change.
+    let changes_for = if per_unit { unit } else { None };
+    for (notice, changed) in accepted_review_changes(wf, &stage.slug, changes_for) {
         lines.push(format!("**Reviewed content differs:** {notice}"));
         if let Some(changed) = changed {
             lines.push(format!("**Changed after review:** {}", ticked(&changed)));
@@ -317,7 +316,11 @@ fn after(frontier: &[&ShardEvent], event: &ShardEvent) -> bool {
 /// `acceptedReviewChanges`: the changes to reviewed content the Guard
 /// Policy let through in the stage's current attempt, oldest first: the
 /// line each was said with, and the paths it named.
-fn accepted_review_changes(wf: &Workflow, slug: &str) -> Vec<(String, Option<Vec<String>>)> {
+fn accepted_review_changes(
+    wf: &Workflow,
+    slug: &str,
+    unit: Option<&str>,
+) -> Vec<(String, Option<Vec<String>>)> {
     let events = sort_attempt_events(&wf.events());
     let floor = attempt_view(wf, &events, slug);
     events
@@ -327,6 +330,9 @@ fn accepted_review_changes(wf: &Workflow, slug: &str) -> Vec<(String, Option<Vec
                 && after(&floor, event)
                 && block_field(&event.block, "Stage") == Some(slug)
                 && block_field(&event.block, "Checkpoint") == Some("review-receipt")
+                // (A unit's own approval: only that unit's changes, each
+                // said once already when it was kept.)
+                && unit.is_none_or(|unit| block_field(&event.block, "Unit") == Some(unit))
         })
         .map(|event| {
             let changed = block_field(&event.block, "Changed")
