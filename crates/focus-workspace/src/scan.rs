@@ -225,6 +225,123 @@ fn engine_whole_files(dir: &Path) -> HashSet<PathBuf> {
     found
 }
 
+/// The directories an install of Focus or of a harness owns whole.
+const INSTALL_DIRS: [&str; 7] = [
+    "focus",
+    ".focus",
+    ".claude",
+    ".codex",
+    ".cursor",
+    ".kiro",
+    ".opencode",
+];
+/// The directories an install shares with the project: only what it wrote
+/// there is its own.
+const INSTALL_ENTRY_DIRS: [&str; 4] = [
+    ".github/agents",
+    ".github/hooks",
+    ".github/skills",
+    ".agents/skills",
+];
+/// A runner skill larger than this is not read for its marker.
+const RUNNER_SKILL_MAX_BYTES: u64 = 256 * 1024;
+
+/// `generatedRunnerSkill`: the directory holds a stage runner the engine
+/// generated, told by the marker in its `SKILL.md`.
+fn generated_runner_skill(skill_dir: &Path) -> bool {
+    let skill = skill_dir.join("SKILL.md");
+    let Ok(meta) = std::fs::symlink_metadata(&skill) else {
+        return false;
+    };
+    if !meta.is_file() || meta.len() > RUNNER_SKILL_MAX_BYTES {
+        return false;
+    }
+    let Ok(bytes) = std::fs::read(&skill) else {
+        return false;
+    };
+    let body = String::from_utf8_lossy(&bytes);
+    // `hasRunnerGenMarker`, over `frontmatterBlock`.
+    let Some(found) = re::find(r"^---\r?\n([\s\S]*?)\r?\n---", "", &body) else {
+        return false;
+    };
+    re::group(&body, &found, 1).is_some_and(|frontmatter| {
+        re::test(r"^generated-by:\s*focus-runner-gen\s*$", "m", frontmatter)
+    })
+}
+
+/// `codekbFingerprintExcludes`, for the project's own root: the paths, from
+/// the project, that are the engine's own and no application source. The
+/// workspace and the harness directories; what is named for the engine, and
+/// the stage runners it generated, under the directories an install shares;
+/// every root file an installed harness writes into; and the engine's root
+/// settings files. (`aidlcOwnedSourceKey` asks whether a path is one of
+/// these or under one.)
+///
+/// These are read by name, as upstream reads them: they are the install's
+/// files, and what is asked of them is only whether a change is the
+/// engine's own.
+#[must_use]
+pub fn engine_owned_paths(project: &Path) -> Vec<String> {
+    let mut owned: Vec<String> = INSTALL_DIRS.iter().map(|name| (*name).to_owned()).collect();
+    owned.push(crate::names::SETTINGS_FILE.to_owned());
+    owned.push(crate::names::LOCAL_SETTINGS_FILE.to_owned());
+    for parent in INSTALL_ENTRY_DIRS {
+        let parent_dir = parent
+            .split('/')
+            .fold(project.to_path_buf(), |path, part| path.join(part));
+        let Ok(entries) = std::fs::read_dir(&parent_dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+                continue;
+            };
+            let is_dir = entry.file_type().is_ok_and(|kind| kind.is_dir());
+            if name.starts_with("focus") || (is_dir && generated_runner_skill(&entry.path())) {
+                owned.push(format!("{parent}/{name}"));
+            }
+        }
+    }
+    for harness in installed_harnesses(project) {
+        let descriptor = project
+            .join(harness.dir())
+            .join("tools")
+            .join("data")
+            .join("focus-projection.json");
+        let Ok(bytes) = std::fs::read(&descriptor) else {
+            continue;
+        };
+        let Ok(parsed) = focus_js::json::parse(&String::from_utf8_lossy(&bytes)) else {
+            continue;
+        };
+        let Some(integrations) = parsed.get("rootIntegrations").and_then(Value::as_array) else {
+            continue;
+        };
+        for integration in integrations {
+            let Some(path) = integration
+                .get("path")
+                .and_then(Value::as_str)
+                .and_then(normalize_generation_path)
+            else {
+                continue;
+            };
+            // `readRootIntegrations`: an extended policy that is known
+            // stands for the policy.
+            let extended = integration
+                .get("extendedPolicy")
+                .and_then(Value::as_str)
+                .is_some_and(|policy| ["jsonc-settings", "json-entries"].contains(&policy));
+            let has_policy = extended || integration.get("policy").is_some_and(Value::is_string);
+            if path != "." && has_policy {
+                owned.push(path);
+            }
+        }
+    }
+    owned.sort_by(|a, b| cmp_utf16(a, b));
+    owned.dedup();
+    owned
+}
+
 /// `normalizeGenerationPath`: a relative, portable path with no `..`, as
 /// `a/b`; `.` for the root; nothing for a path that escapes or globs.
 fn normalize_generation_path(path: &str) -> Option<String> {

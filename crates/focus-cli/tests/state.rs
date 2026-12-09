@@ -792,8 +792,8 @@ fn a_skip_routes_and_a_completion_closes_the_registry_row() {
     let _ = fs::remove_dir_all(root);
 }
 
-/// Deliberate deviation. A Construction stage a swarm builds, the review of
-/// the source its units write, and the usage ledger's rollup are each M5's: upstream weighs
+/// Deliberate deviation. A Construction stage a swarm builds, the conductor's
+/// own rejection, and the usage ledger's rollup are each M5's: upstream weighs
 /// them, Focus refuses by name. (The evidence a transition owes to
 /// `aidlc-log` records is weighed, a summary confirmation, a pipeline's
 /// handoffs and a reviewer's receipt: their refusals are a guard's.)
@@ -852,21 +852,6 @@ fn what_focus_cannot_weigh_yet_is_refused_by_name() {
     assert!(
         refusal(&state(&root, &["advance", "code-generation"], &DIRECT))
             .starts_with("\"code-generation\" is built by a swarm here")
-    );
-    // (Its review of the source the units wrote.)
-    with(
-        &CREATED
-            .replace("- [-] intent-capture", "- [x] intent-capture")
-            .replace("- [ ] code-generation", "- [-] code-generation")
-            .replace("- **Review Override**: none\n", "")
-            .replace(
-                "- **Current Stage**: intent-capture",
-                "- **Current Stage**: code-generation",
-            ),
-    );
-    assert!(
-        refusal(&state(&root, &["advance", "code-generation"], &DIRECT))
-            .starts_with("\"code-generation\" writes source code and owes a review")
     );
     // (And a rejection the conductor makes alone, Construction autonomous.)
     with(

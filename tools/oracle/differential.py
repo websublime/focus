@@ -2895,10 +2895,6 @@ DEVIATIONS.update({
         "a Construction stage a swarm builds (Construction Execution: swarm, or an autonomous run) owes its units' "
         "reviews whatever the review class says, and is settled by the swarm's batches and merges: upstream weighs "
         "them; focus refuses the stage by name until it runs swarms",
-    "log/checkpoint/stage_gate_reviewed":
-        "a Construction stage that writes source code owes a review of each unit over the source that unit claims, "
-        "and its completion owes every changed path to a unit's claim: upstream weighs the source; focus refuses by "
-        "name until it weighs it (M5, slice 5k-iii-g)",
     "log/checkpoint/build_reject_autonomous":
         "with Construction autonomous and its checkpoints off, the conductor rejects a Construction stage's gate "
         "with no person at it (unless the review's recovery is spent): upstream records it; focus refuses the "
@@ -7521,6 +7517,86 @@ def log_checks():
     check_("review/verdict/unit_source_moved", coded(strict_coding), [code_asks(1), writes(unit_review()), ["@write", "src/auth/new.ts", "x\n"], code_says(1), code_asks(1)])
     check_("review/verdict/unit_source_moved_accepted", coded(), [code_asks(1), writes(unit_review()), ["@write", "src/auth/new.ts", "x\n"], code_says(1), code_asks(2)])
     check_("review/verdict/unit_source_unclaimed_moved", coded(strict_coding), [code_asks(1), writes(unit_review()), ["@write", "src/web/new.ts", "x\n"], code_says(1)])
+    # --- A stage that writes source at its gate and when it completes: the source is still the one the newest
+    # review saw (or what moved since is a reviewed unit's own), and every path that changed since the stage started
+    # is one a reviewed unit claims. The project's source is the whole tree: compared live. ---
+    gate_cg = ["@state", "gate-start", "code-generation"]
+    advance_cg = ["@state", "advance", "code-generation"]
+    approve_cg = ["@state", "approve", "code-generation", "--user-input", "Approve"]
+    all_source = {**source, "src/api/route.ts": "export const route = 4;\n"}
+    all_code = {**code_outputs(), **code_outputs("api"), **code_outputs("web"), **manifest_of("auth", "src/auth/"), **manifest_of("api", "src/api/"), **manifest_of("web", "src/web/"), **all_source}
+    quiet_code = coding.replace("- **Sensors**: on (from scope feature)", "- **Sensors**: off (set by a command)").replace("- **Construction Checkpoints**: enabled", "- **Construction Checkpoints**: disabled")
+    fenced_code = quiet_code.replace("- **Guard Policy**: off (from scope feature)", "- **Guard Policy**: strict")
+    code_reviewed = lambda unit, n=1: [code_asks(n, unit), writes(unit_review(n=n)), code_says(n, "READY", unit)]
+    code_each = [*code_reviewed("auth"), *code_reviewed("api"), *code_reviewed("web")]
+    claimed_moved = ["@write", "src/auth/new.ts", "x\n"]
+    unclaimed_moved = ["@write", "src/other/new.ts", "x\n"]
+    code_checks = []
+    def code_check(label, state, steps, env=None, **more):
+        code_checks.append(label)
+        check_(f"review/gate/code_{label}", designed(state=state, **all_code, **more), steps, env)
+    for label, state, steps in (
+            ("none", quiet_code, []),
+            ("all", quiet_code, code_each),
+            ("moved", fenced_code, [*code_each, claimed_moved]),
+            ("moved_accepted", quiet_code, [*code_each, claimed_moved]),
+            ("moved_recovered", fenced_code, [*code_each, claimed_moved, *code_reviewed("auth", 2)]),
+            ("moved_recovery_pending", fenced_code, [*code_each, claimed_moved, code_asks(2)]),
+            ("moved_recovery_spent", fenced_code, [*code_each, claimed_moved, *code_reviewed("auth", 2), ["@write", "src/auth/newer.ts", "y\n"]]),
+            ("unclaimed_moved", fenced_code, [*code_each, unclaimed_moved]),
+            ("unclaimed_moved_accepted", quiet_code, [*code_each, unclaimed_moved]),
+            ("unclaimed_moved_reverted", fenced_code, [*code_each, unclaimed_moved, ["@remove", "src/other/new.ts"]]),
+            ("boundary_broken", fenced_code, [*code_each, ["@write", ".aidlc-source-paths.json", "{"]]),
+            ("one_reviewed_moved", fenced_code, [*code_reviewed("auth"), claimed_moved])):
+        code_check(label, state, [*steps, gate_cg], direct_skip)
+        code_check(f"{label}_complete", state, [*steps, advance_cg], direct_skip)
+    code_check("moved_freshness_off", fenced_code, [*code_each, claimed_moved, advance_cg], {**direct_skip, "SKIP_SOURCE_FRESHNESS": "1"})
+    code_check("unclaimed_moved_freshness_off", fenced_code, [*code_each, unclaimed_moved, advance_cg], {**direct_skip, "SKIP_SOURCE_FRESHNESS": "1"})
+    code_check("moved_recovery_pending_approved", quiet_code.replace("- [-] code-generation", "- [?] code-generation").replace("- **Guard Policy**: off (from scope feature)", "- **Guard Policy**: relaxed (set by you)"),
+               [*code_each, claimed_moved, code_asks(2), person_said("Approve"), approve_cg])
+    # (Started by the engine, the stage keeps the listing it started from: what changed since outside every unit's
+    # claim holds the completion under a strict policy, and is kept and said under one that accepts changes. The
+    # engine's own files are no unit's to claim. An unclaimed change taken back leaves the newest review's source
+    # behind, and the units' own claims answer for it.)
+    state_file = f"{CREATED_DIR}/aidlc-state.md"
+    started = lambda policy=None: [["@state", "advance", "intent-capture", "code-generation"], ["@edit", state_file, "- **Review Override**: none", "- **Review Override**: adversarial"],
+                                   *([] if policy is None else [["@edit", state_file, "- **Guard Policy**: off (from scope feature)", f"- **Guard Policy**: {policy}"]])]
+    from_start = (CREATED_STATE.replace("- **Sensors**: on (from scope feature)", "- **Sensors**: off (set by a command)").replace("- **Construction Checkpoints**: enabled", "- **Construction Checkpoints**: disabled")
+                  .replace("- **Construction Iteration**: unit-major", "- **Construction Iteration**: stage-major"))
+    intent_statement = {f"{CREATED_DIR}/ideation/intent-capture/intent-statement.md": "# Intent\n"}
+    for label, policy, steps in (
+            ("clean", "strict", code_each),
+            ("claimed", "strict", [claimed_moved, *code_each]),
+            ("unclaimed", "strict", [unclaimed_moved, *code_each]),
+            ("unclaimed_accepted", None, [unclaimed_moved, *code_each]),
+            ("unclaimed_many", "strict", [*[["@write", f"src/other/f{n:02}.ts", "x\n"] for n in range(12)], ["@write", "src/other/odd\u202ename.ts", "x\n"], *code_each]),
+            ("unclaimed_many_accepted", None, [*[["@write", f"src/other/f{n:02}.ts", "x\n"] for n in range(12)], *code_each]),
+            ("engine_owned", "strict", [["@write", ".github/skills/aidlc-thing/run.sh", "x\n"], *code_each]),
+            ("beside_engine_owned", "strict", [["@write", ".github/skills/mine/run.sh", "x\n"], *code_each]),
+            ("removed", "strict", [["@remove", "src/web/page.ts"], ["@remove", "src/main.ts"], *code_each]),
+            ("unclaimed_taken_back", "strict", [*code_reviewed("api"), *code_reviewed("web"), unclaimed_moved, *code_reviewed("auth"), ["@remove", "src/other/new.ts"]]),
+            ("unclaimed_taken_back_one_unreviewed", "strict", [*code_reviewed("api"), unclaimed_moved, *code_reviewed("auth"), ["@remove", "src/other/new.ts"]]),
+            ("one_unreviewed_unclaimed", "strict", [unclaimed_moved, *code_reviewed("auth")])):
+        code_check(f"baseline_{label}", from_start, [*started(policy), *steps, advance_cg], direct_skip, **intent_statement, **{"src/main.ts": "export const a = 1;\n"})
+    # (Unit by unit, the stage's own start is not where its work on the source begins: the start cannot be read
+    # back, and what changed outside the units cannot be checked.)
+    unit_major_start = from_start.replace("- **Construction Iteration**: stage-major", "- **Construction Iteration**: unit-major")
+    code_check("baseline_unavailable", unit_major_start, [*started("strict"), *code_each, advance_cg], direct_skip, **intent_statement)
+    code_check("baseline_unavailable_accepted", unit_major_start, [*started(), *code_each, advance_cg], direct_skip, **intent_statement)
+    # (A path outside the claims added after every review; a folder named like the workspace and not it; a changed
+    # path beside a new one, told in order; eleven paths, one past what is told by name; no plan of units, where the
+    # stage's own review stands and the units' attribution is not asked.)
+    for label, policy, steps in (
+            ("unclaimed_after_the_reviews", "strict", [*code_each, unclaimed_moved]),
+            ("beside_the_workspace", "strict", [["@write", "aidlcx/run.sh", "x\n"], *code_each]),
+            ("unclaimed_changed_and_new", "strict", [["@write", "src/main.ts", "export const a = 2;\n"], ["@write", "src/aaa/new.ts", "x\n"], *code_each]),
+            ("unclaimed_eleven", "strict", [*[["@write", f"src/other/f{n:02}.ts", "x\n"] for n in range(11)], *code_each])):
+        code_check(f"baseline_{label}", from_start, [*started(policy), *steps, advance_cg], direct_skip, **intent_statement, **{"src/main.ts": "export const a = 1;\n"})
+    code_stage_asks = lambda *more: ["review", "--stage", "code-generation", "--reviewer", arch_reviewer, "--iteration", "1", *more]
+    code_check("baseline_unavailable_no_plan", unit_major_start, [*started("strict"), code_stage_asks(), writes(unit_review()), code_stage_asks("--verdict", "READY"), advance_cg], direct_skip,
+               units=None, **intent_statement)
+    code_check("boundary_unbindable", fenced_code, [*code_each, ["@write", ".aidlc-source-paths.json", "{"], ["@write", ".git/HEAD", "ref: refs/heads/main\n"], advance_cg], direct_skip)
+    UNRECORDED.update(f"log/review/gate/code_{label}" for label in code_checks)
     manifest_file = f"{CREATED_DIR}/construction/auth/code-generation/source-manifest.json"
     check_("review/verdict/unit_source_manifest_changed", coded(strict_coding),
            [code_asks(1), writes(unit_review()), ["@write", manifest_file, json.dumps({"stage": "code-generation", "unit": "auth", "version": 1, "writes": [{"path": "src/"}]})], code_says(1)])
