@@ -6288,6 +6288,11 @@ def gate_checks():
     check_("gates/gate_words_reject_same", created(awaiting, gate_turns, **ic, **words("the  login flow\nmust use oauth")), [["reject", "intent-capture", "--feedback", "the login flow must use oauth "]], spoken)
     check_("gates/gate_words_reject_pick_only", created(awaiting, gate_turns, **ic, **words("2")), [["reject", "intent-capture", "--feedback", "needs more"]], spoken)
     check_("gates/gate_words_reject_pick_only_no_feedback", created(awaiting, gate_turns, **ic, **words("Request Changes")), [["reject", "intent-capture"]], spoken)
+    # (Who wrote the rejection is read off the conductor's text, not off the person's recorded words.)
+    check_("gates/gate_words_reject_words_credit_the_assistant", created(awaiting, gate_turns, **ic, **words("Request Changes", "the assistant rejected this")),
+           [["reject", "intent-capture", "--feedback", "use oauth"]], spoken)
+    check_("gates/gate_words_reject_conductor_credits_itself", created(awaiting, gate_turns, **ic, **words("Request Changes", "the login flow must use oauth")),
+           [["reject", "intent-capture", "--feedback", "the assistant rejected this"]], spoken)
     check_("gates/gate_words_reject_no_feedback", created(awaiting, gate_turns, **ic, **words("use oauth")), [["reject", "intent-capture"]], spoken)
     check_("gates/gate_words_reject_picks_approve", created(awaiting, gate_turns, **ic, **words("fine", "Approve")), [reject], spoken)
     check_("gates/gate_words_reject_picks_accept", created(awaiting.replace("- **Revision Count**: 0", "- **Revision Count**: 3"), gate_turns, **ic, **words("Accept as-is")), [reject], spoken)
