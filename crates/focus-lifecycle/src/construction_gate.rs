@@ -226,23 +226,6 @@ pub fn is_autonomous_gate(wf: &Workflow, state: &str, stage: &Stage) -> Result<b
     )
 }
 
-/// What stands in for the gate the conductor decides alone (autonomous
-/// Construction): refused by name, before anything is weighed.
-///
-/// # Errors
-///
-/// The gate is one the conductor decides alone; or what
-/// [`is_autonomous_gate`] refuses.
-pub fn refuse_autonomous_gate(wf: &Workflow, state: &str, stage: &Stage, verb: &str) -> Result<()> {
-    if is_autonomous_gate(wf, state, stage)? {
-        bail!(
-            "\"{}\" is a Construction gate the conductor decides with no person at it (its units' checkpoints, or the autonomy the person granted, stand for them): Focus does not {verb} an autonomous Construction gate yet.",
-            stage.slug
-        );
-    }
-    Ok(())
-}
-
 /// `verifyConstructionCheckpointPrecondition`: a Construction stage is
 /// certified only over its units' approved checkpoints. A change to an
 /// approved unit's work its Guard Policy accepted is recorded and said once

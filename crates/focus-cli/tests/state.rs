@@ -792,9 +792,9 @@ fn a_skip_routes_and_a_completion_closes_the_registry_row() {
     let _ = fs::remove_dir_all(root);
 }
 
-/// Deliberate deviation. A Construction stage a swarm builds, the conductor's
-/// own rejection, and the usage ledger's rollup are each M5's: upstream weighs
-/// them, Focus refuses by name. (The evidence a transition owes to
+/// Deliberate deviation. A Construction stage a swarm builds (at its
+/// admission and at its rejection) and the usage ledger's rollup are each
+/// M5's: upstream weighs them, Focus refuses by name. (The evidence a transition owes to
 /// `aidlc-log` records is weighed, a summary confirmation, a pipeline's
 /// handoffs and a reviewer's receipt: their refusals are a guard's.)
 #[test]
@@ -853,29 +853,15 @@ fn what_focus_cannot_weigh_yet_is_refused_by_name() {
         refusal(&state(&root, &["advance", "code-generation"], &DIRECT))
             .starts_with("\"code-generation\" is built by a swarm here")
     );
-    // (And a rejection the conductor makes alone, Construction autonomous.)
-    with(
-        &CREATED
-            .replace("- [-] intent-capture", "- [x] intent-capture")
-            .replace("- [ ] build-and-test", "- [-] build-and-test")
-            .replace(
-                "- **Guard Policy**:",
-                "- **Construction Autonomy Mode**: autonomous\n- **Guard Policy**:",
-            )
-            .replace(
-                "- **Current Stage**: intent-capture",
-                "- **Current Stage**: build-and-test",
-            ),
-    );
+    // (And its rejection, which weighs the swarm's reviews under the
+    // stage's declared class.)
     assert!(
         refusal(&state(
             &root,
-            &["reject", "build-and-test", "--feedback", "more"],
+            &["reject", "code-generation", "--feedback", "more"],
             &DIRECT
         ))
-        .starts_with(
-            "\"build-and-test\" is a Construction gate the conductor decides with no person at it"
-        )
+        .starts_with("\"code-generation\" is built by a swarm here")
     );
     fs::remove_file(
         root.join(CREATED_RECORD)

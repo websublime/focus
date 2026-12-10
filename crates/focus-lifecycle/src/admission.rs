@@ -673,6 +673,51 @@ fn reviewer_prefix(slug: &str, action: Action) -> String {
     }
 }
 
+/// `reviewRecoverySpentInCurrentAttempt`: the stage's review, or one of its
+/// units', has used its recovery in this attempt, so only a person's new
+/// choice starts another.
+///
+/// # Errors
+///
+/// The stage is a swarm's (refused by name, as [`verify_reviewer`] does:
+/// upstream weighs it under its declared class); or what reading the
+/// receipts refuses.
+pub fn review_recovery_spent_in_current_attempt(
+    wf: &Workflow,
+    state: &str,
+    stage: &Stage,
+) -> Result<bool> {
+    if stage::reviewer(stage).is_none() {
+        return Ok(false);
+    }
+    crate::construction_gate::refuse_swarm(wf, state, stage)?;
+    let class = resolve_review_class(wf, stage, state);
+    if class == "none" {
+        return Ok(false);
+    }
+    let receipts = review_receipts::fresh(
+        wf,
+        state,
+        stage,
+        review_receipts::Options {
+            review_class: Some(class),
+            ..Default::default()
+        },
+    )?;
+    let spent = |progress: &Option<review_receipts::StaleProgress>| {
+        progress
+            .as_ref()
+            .is_some_and(|progress| progress.recovery_spent)
+    };
+    Ok(receipts.source_recovery_spent
+        || spent(&receipts.source_stale_progress)
+        || spent(&receipts.stage_stale_progress)
+        || receipts
+            .unit_stale_progress
+            .iter()
+            .any(|(_, progress)| progress.recovery_spent))
+}
+
 /// `verifyReviewerPrecondition`: a stage with a reviewer cannot open its
 /// gate or complete until the review ran, which a terminal verdict of the
 /// current attempt over the current outputs proves: the stage's own, or,
