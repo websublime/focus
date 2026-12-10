@@ -8108,8 +8108,8 @@ def log_checks():
                                                              skipped=[slug for slug in ("functional-design", "nfr-requirements", "nfr-design", "infrastructure-design") if slug not in (current, *done)],
                                                              phase="CONSTRUCTION")
     for label, state in (("_unit_major", autonomous_unchecked(CREATED_STATE)), ("_stage_major", stage_major(autonomous_unchecked(CREATED_STATE)))):
-        for stage_label, current, done in (("first", "functional-design", ()), ("second", "nfr-requirements", ("functional-design",))):
-            waiting = designing_units(state, current, *done).replace(f"- [-] {current}", f"- [?] {current}")
+        for stage_label, current, before in (("first", "functional-design", ()), ("second", "nfr-requirements", ("functional-design",))):
+            waiting = designing_units(state, current, *before).replace(f"- [-] {current}", f"- [?] {current}")
             assert f"- [?] {current}" in waiting
             check_(f"checkpoint/design_reject_{stage_label}{label}", coded(waiting), [granted, ["@state", "reject", current, "--feedback", "more"]])
     # (The conductor's own gate, its review's recovery spent: a stage's review, and a unit's.)

@@ -4481,7 +4481,7 @@ Em `focus-lifecycle::review_brief`, o brief de uma unit deixa de ser recusado: c
 | Verificação | Resultado |
 | --- | --- |
 | Diferencial, a rejeição | 58 verificações novas: 57 iguais e o desvio declarado. O gate de Build and Test com Construction autónomo sem checkpoints, com checkpoints, e sem autonomia: ninguém falou, a autonomia sem concessão gravada, a pessoa escolheu Approve, disse outra coisa, o texto atribui a decisão ao assistente (com e sem a pessoa), sem feedback e com um cancelamento por feedback, duas rejeições seguidas. Uma stage por unit, primeira e segunda do plano, unit a unit e stage a stage. A recuperação gasta com a autonomia: ninguém falou, a pessoa escolheu, a guarda desligada, sem ninguém a assistir, a stage ainda a correr; e sem autonomia, com a autonomia supervisionada, a recuperação por acabar, a revisão pronta e nenhuma revisão devida. Depois da mutação: o gate posto à pessoa antes (a escolha, outras palavras, palavras que atribuem a decisão ao assistente, ninguém), a concessão com os checkpoints ligados, a recuperação gasta da stage e de uma unit num gate do conductor, com e sem a pessoa, e a autoria lida no texto do conductor |
-| Diferencial, tudo | VERIFIED_ALL |
+| Diferencial, tudo | 5 365 verificações: 5 116 iguais, 249 desvios declarados, 0 diferentes; gravadas de novo, menos as que se comparam ao vivo (as dos checkpoints, onde estão 46 das novas) |
 | `cargo test` | O teste dos desvios em `crates/focus-cli/tests/state.rs`, com a rejeição de uma stage de um swarm |
 
 ### O que M4 não levantou
