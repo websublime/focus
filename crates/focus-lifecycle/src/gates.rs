@@ -34,7 +34,7 @@ use focus_state::fields::{get_field, set_field};
 use focus_state::progress::{CheckboxState, count_checkboxes, parse_checkboxes, set_checkbox};
 use serde_json::{Map, Value, json};
 
-use crate::admission::{self, Action, Carried, PersonApproval};
+use crate::admission::{self, Action, Carried, PersonApproval, is_autonomous_mode};
 use crate::construction_gate;
 use crate::gate;
 use crate::presence;
@@ -748,15 +748,17 @@ pub fn reject(wf: &Workflow, slug: &str, ask: &Reject<'_>, _operation: &str) -> 
         slug,
         &[CheckboxState::AwaitingApproval, CheckboxState::InProgress],
     )?;
-    // (Autonomous Construction rejects with no person at the gate, its
-    // checkpoints off.)
-    if get_field(&content, "Construction Checkpoints") != Some("enabled") {
-        construction_gate::refuse_autonomous_gate(wf, &content, stage, "reject at")?;
-    }
+    // Autonomous Construction, its checkpoints off, rejects with no person
+    // at the gate: the conductor owns the decision there.
+    let autonomous_decision = get_field(&content, "Construction Checkpoints") != Some("enabled")
+        && construction_gate::is_autonomous_gate(wf, &content, stage)?;
     refuse_directive_marker(wf)?;
     // The person's exact pick at this gate decides against a rejection.
-    let reject_pick =
-        presence::persons_latest_gate_pick(wf, slug, revision_count_of(&content) >= 3.0);
+    let reject_pick = if autonomous_decision {
+        None
+    } else {
+        presence::persons_latest_gate_pick(wf, slug, revision_count_of(&content) >= 3.0)
+    };
     if let Some(pick) = reject_pick.filter(|pick| *pick != "Request Changes") {
         return Err(for_agent(
             format!(
@@ -769,7 +771,13 @@ pub fn reject(wf: &Workflow, slug: &str, ask: &Reject<'_>, _operation: &str) -> 
     // they typed after the stage's latest presentation, those words are the
     // feedback, and the conductor's text, when it says something else, is
     // kept beside them as the Conductor Summary.
-    let persons_words = presence::persons_gate_feedback(wf, slug);
+    // (Nobody's words are read at a gate the conductor decides alone.)
+    let conductor_feedback = feedback;
+    let persons_words = if autonomous_decision {
+        None
+    } else {
+        presence::persons_gate_feedback(wf, slug)
+    };
     let conductor_summary = match (&persons_words, feedback) {
         (Some(words), Some(conductor)) if normalize_text(conductor) != normalize_text(words) => {
             Some(conductor.to_owned())
@@ -794,10 +802,26 @@ pub fn reject(wf: &Workflow, slug: &str, ask: &Reject<'_>, _operation: &str) -> 
             false,
         ));
     }
+    // A review whose recovery is spent starts again only on a person's new
+    // choice, whoever decides the gate.
+    let recovery_reset_needs_human = is_autonomous_mode(&content)
+        && admission::review_recovery_spent_in_current_attempt(wf, &content, stage)?;
     let presence_off = presence::human_presence_guard_disabled(wf);
     let replied_to_gate =
         presence::person_replied_since_presentation(wf, slug, false) != Some(false);
-    if !presence_off && (!presence::human_replied_since_gate(wf) || !replied_to_gate) {
+    if (!autonomous_decision || recovery_reset_needs_human)
+        && !presence_off
+        && (!presence::human_replied_since_gate(wf) || (!autonomous_decision && !replied_to_gate))
+    {
+        if recovery_reset_needs_human {
+            return Err(for_agent(
+                format!(
+                    "Cannot request changes for \"{slug}\" because its recovery review has already been used and only a new human choice can start another review attempt. Present the situation at the approval question and wait for a typed Request Changes choice.{}",
+                    presence::unattended_human_presence_hint(wf)
+                ),
+                false,
+            ));
+        }
         return Err(for_agent(
             format!(
                 "Cannot request changes for \"{slug}\" because no new human reply has been received for this approval question. Wait for the human to type Request Changes and their feedback, then retry.{}{}",
@@ -807,9 +831,12 @@ pub fn reject(wf: &Workflow, slug: &str, ask: &Reject<'_>, _operation: &str) -> 
             false,
         ));
     }
-    if !presence_off
+    // (The check reads the conductor's own text; recorded words are the
+    // person's. The conductor's own gate is exempt.)
+    if !autonomous_decision
+        && !presence_off
         && let Some(marker) =
-            reply::self_attributed_decision_marker(Some(feedback), DecisionKind::Rejection)
+            reply::self_attributed_decision_marker(conductor_feedback, DecisionKind::Rejection)
     {
         return Err(for_agent(
             format!(

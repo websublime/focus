@@ -2895,10 +2895,10 @@ DEVIATIONS.update({
         "a Construction stage a swarm builds (Construction Execution: swarm, or an autonomous run) owes its units' "
         "reviews whatever the review class says, and is settled by the swarm's batches and merges: upstream weighs "
         "them; focus refuses the stage by name until it runs swarms",
-    "log/checkpoint/build_reject_autonomous":
-        "with Construction autonomous and its checkpoints off, the conductor rejects a Construction stage's gate "
-        "with no person at it (unless the review's recovery is spent): upstream records it; focus refuses the "
-        "rejection by name until it runs autonomous Construction",
+    "log/checkpoint/code_reject_autonomous_swarm":
+        "a rejection under Construction autonomy asks whether the stage's review has spent its recovery, and for a "
+        "stage a swarm builds upstream reads that under the stage's declared review class: focus refuses the "
+        "swarm's stage by name, at its rejection as at its admission",
     r"state/(advance/usage_ledger|skip/(route|unit)_usage_ledger)|jump/execute/units_usage_ledger":
         "a completion row carries the token usage the harness hooks folded into the usage ledger; upstream reads "
         "the ledger and adds the rollup fields; focus does not read it yet and refuses the completion while the "
@@ -6083,6 +6083,26 @@ def gate_checks():
     gate_reviewed("gates/review_recovery_spent_person_approves", g_old, (2, "READY", REVIEW_RECOVERY, "sha256:" + "b" * 64), state=g_strict, steps=[g_person])
     gate_reviewed("gates/review_over_other_bytes_person_approves", g_old, state=g_strict, steps=[g_person])
     gate_reviewed("gates/review_unverified_person_approves", g_ready, steps=[g_person], more=[other_bytes])
+    # A rejection where the review's recovery is spent, under Construction autonomy: only a person's new choice
+    # starts another review, whoever decides the gate. Nobody said anything, the person chose, the presence guard
+    # is off, the run is unattended; and where nothing is spent (no autonomy, a recovery still pending, no review
+    # owed) the rejection waits for the person as any other.
+    g_autonomous = lambda state: state.replace("- **Construction Execution**: serial", "- **Construction Execution**: serial\n- **Construction Autonomy Mode**: autonomous")
+    g_spent = (2, "READY", REVIEW_RECOVERY, "sha256:" + "b" * 64)
+    g_reject = ["reject", "intent-capture", "--feedback", "needs more"]
+    g_said = lambda text: ["@hook", "record-human-turn", json.dumps({"session_id": "s1", "hook_event_name": "UserPromptSubmit", "prompt": text})]
+    g_waiting = g_autonomous(REVIEWED(awaiting))
+    assert "Autonomy Mode" in g_waiting
+    gate_reviewed("gates/reject_recovery_spent_autonomous", g_old, g_spent, state=g_waiting, steps=[g_reject], env=direct)
+    gate_reviewed("gates/reject_recovery_spent_autonomous_said", g_old, g_spent, state=g_waiting, steps=[g_said("Request Changes"), g_said("needs more"), g_reject], env=direct)
+    gate_reviewed("gates/reject_recovery_spent_autonomous_presence_off", g_old, g_spent, state=g_waiting, steps=[g_reject])
+    gate_reviewed("gates/reject_recovery_spent_autonomous_unattended", g_old, g_spent, state=g_waiting, steps=[g_reject], env={**direct, "UNATTENDED": "1"})
+    gate_reviewed("gates/reject_recovery_spent_autonomous_in_progress", g_old, g_spent, state=g_autonomous(REVIEWED(GATE_STATE)), steps=[g_reject], env=direct)
+    gate_reviewed("gates/reject_recovery_spent_not_autonomous", g_old, g_spent, state=REVIEWED(awaiting), steps=[g_reject], env=direct)
+    gate_reviewed("gates/reject_recovery_spent_autonomy_supervised", g_old, g_spent, state=g_waiting.replace("Mode**: autonomous", "Mode**: supervised"), steps=[g_reject], env=direct)
+    gate_reviewed("gates/reject_recovery_pending_autonomous", g_old, (2, None, REVIEW_RECOVERY, REVIEWED_CURRENT), state=g_waiting, steps=[g_reject], env=direct)
+    gate_reviewed("gates/reject_review_ready_autonomous", g_ready, state=g_waiting, steps=[g_reject], env=direct)
+    gate_reviewed("gates/reject_recovery_spent_autonomous_no_review_owed", g_old, g_spent, state=g_autonomous(awaiting), steps=[g_reject], env=direct)
     gate_reviewed("gates/review_none_asked_person_approves", steps=[g_person])
     gate_reviewed("gates/review_unfinished_person_approves_team_strict", g_asked, steps=[g_person], more=[memory("team", "Mode: strict")])
     gate_reviewed("gates/review_unfinished_person_approves_org_strict", g_asked, state=g_strict, steps=[g_person], more=[memory("org", "Mode: strict")])
@@ -8044,6 +8064,38 @@ def log_checks():
         check_(f"checkpoint/build_reject{label}", verified_code(with_command("true", open_code(state).replace("- [-] build-and-test", "- [?] build-and-test")),
                                                                **{f"{CREATED_DIR}/construction/build-and-test/build-and-test-summary.md": "# Results\n"}),
                [granted, said("Request Changes"), said("more"), ["@state", "reject", "build-and-test", "--feedback", "more"]])
+    # The gate the conductor decides alone (Construction autonomous, its checkpoints off): a rejection needs no
+    # person. Nobody spoke; the person picked Approve, or said something else than the conductor reports (their
+    # words are not read there); the feedback credits the assistant; no feedback, and a cancellation for one;
+    # the autonomy with no grant recorded. Beside each, the same gate with a person at it (the checkpoints on, or
+    # no autonomy), which waits for them.
+    for label, state in (("_autonomous", building(autonomous_unchecked(CREATED_STATE), "code-generation")),
+                         ("_autonomous_checkpoints", building(autonomous_line(CREATED_STATE), "code-generation")),
+                         ("_attended", building(unchecked(CREATED_STATE), "code-generation"))):
+        files = verified_code(with_command("true", open_code(state).replace("- [-] build-and-test", "- [?] build-and-test")),
+                              **{f"{CREATED_DIR}/construction/build-and-test/build-and-test-summary.md": "# Results\n"})
+        back = lambda *feedback: ["@state", "reject", "build-and-test", *feedback]
+        check_(f"checkpoint/build_reject_unsaid{label}", files, [granted, back("--feedback", "more")])
+        check_(f"checkpoint/build_reject_ungranted{label}", files, [back("--feedback", "more")])
+        check_(f"checkpoint/build_reject_picked_approve{label}", files, [granted, said("Approve"), back("--feedback", "more")])
+        check_(f"checkpoint/build_reject_other_words{label}", files, [granted, said("Request Changes"), said("fewer mocks"), back("--feedback", "more")])
+        check_(f"checkpoint/build_reject_self_attributed{label}", files, [granted, said("Request Changes"), said("more"), back("--feedback", "the assistant rejected this")])
+        check_(f"checkpoint/build_reject_self_attributed_unsaid{label}", files, [granted, back("--feedback", "the assistant rejected this")])
+        check_(f"checkpoint/build_reject_no_feedback{label}", files, [granted, back(), back("--feedback", " "), back("--feedback", "cancelled")])
+        check_(f"checkpoint/build_reject_twice{label}", files, [granted, back("--feedback", "more"), back("--feedback", "again")])
+    # (A per-unit stage walked unit by unit is never the conductor's own; walked stage by stage it is, unless it
+    # is the first the plan runs. A stage a swarm builds is refused by name.)
+    designing_units = lambda state, current, *done: at_stage(sensors_off(state), current, done=["intent-capture", *done],
+                                                             skipped=[slug for slug in ("functional-design", "nfr-requirements", "nfr-design", "infrastructure-design") if slug not in (current, *done)],
+                                                             phase="CONSTRUCTION")
+    for label, state in (("_unit_major", autonomous_unchecked(CREATED_STATE)), ("_stage_major", stage_major(autonomous_unchecked(CREATED_STATE)))):
+        for stage_label, current, done in (("first", "functional-design", ()), ("second", "nfr-requirements", ("functional-design",))):
+            waiting = designing_units(state, current, *done).replace(f"- [-] {current}", f"- [?] {current}")
+            assert f"- [?] {current}" in waiting
+            check_(f"checkpoint/design_reject_{stage_label}{label}", coded(waiting), [granted, ["@state", "reject", current, "--feedback", "more"]])
+    check_("checkpoint/code_reject_autonomous_swarm", coded(at_stage(sensors_off(stage_major(autonomous_unchecked(CREATED_STATE))), "code-generation", done=["intent-capture", "functional-design"],
+                                                                     skipped=["nfr-requirements", "nfr-design", "infrastructure-design"], phase="CONSTRUCTION").replace("- [-] code-generation", "- [?] code-generation")),
+           [granted, ["@state", "reject", "code-generation", "--feedback", "more"]])
     check_("checkpoint/verbs_not_ported", coded(), [["@bolt", verb, "--unit", "auth"] for verb in ("start", "complete", "fail", "abort", "set-autonomy", "swarm-checkpoint",
                                                                                                "dispatch-event", "hold-merge", "release-merge")])
     check_("checkpoint/status_flags", coded(), [["@bolt", "checkpoint"], ck("auth", "--kind", "nope"), ck("auth", "--kind"), ck("auth", "--action", "status", "--check-cmd", "npm test"),
