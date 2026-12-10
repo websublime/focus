@@ -8083,6 +8083,20 @@ def log_checks():
         check_(f"checkpoint/build_reject_self_attributed_unsaid{label}", files, [granted, back("--feedback", "the assistant rejected this")])
         check_(f"checkpoint/build_reject_no_feedback{label}", files, [granted, back(), back("--feedback", " "), back("--feedback", "cancelled")])
         check_(f"checkpoint/build_reject_twice{label}", files, [granted, back("--feedback", "more"), back("--feedback", "again")])
+        # (With the gate put to the person first: their pick and their words are read where the gate is theirs.)
+        shown = verified_code(with_command("true", state), **{f"{CREATED_DIR}/construction/build-and-test/build-and-test-summary.md": "# Results\n"})
+        check_(f"checkpoint/build_reject_shown_picked_approve{label}", shown, [granted, gate_start("build-and-test"), said("Approve"), back("--feedback", "more")])
+        check_(f"checkpoint/build_reject_shown_other_words{label}", shown, [granted, gate_start("build-and-test"), said("Request Changes"), said("fewer mocks"), back("--feedback", "more")])
+        check_(f"checkpoint/build_reject_shown_words_credit_the_assistant{label}", shown,
+               [granted, gate_start("build-and-test"), said("Request Changes"), said("the assistant rejected this"), back("--feedback", "more")])
+        check_(f"checkpoint/build_reject_shown_unsaid{label}", shown, [granted, gate_start("build-and-test"), back("--feedback", "more")])
+    # (The checkpoints on, the grant governing ordinary gates: the gate is the conductor's to approve, and still
+    # the person's to reject.)
+    stance_off = building(autonomous_line(CREATED_STATE).replace("- **Construction Checkpoints**: enabled", "- **Construction Checkpoints**: enabled\n- **Skeleton Stance**: off"), "code-generation")
+    assert "Skeleton Stance" in stance_off
+    check_("checkpoint/build_reject_unsaid_autonomous_checkpoints_stance", verified_code(with_command("true", open_code(stance_off).replace("- [-] build-and-test", "- [?] build-and-test")),
+                                                                                         **{f"{CREATED_DIR}/construction/build-and-test/build-and-test-summary.md": "# Results\n"}),
+           [granted, ["@state", "reject", "build-and-test", "--feedback", "more"]])
     # (A per-unit stage walked unit by unit is never the conductor's own; walked stage by stage it is, unless it
     # is the first the plan runs. A stage a swarm builds is refused by name.)
     designing_units = lambda state, current, *done: at_stage(sensors_off(state), current, done=["intent-capture", *done],
@@ -8093,6 +8107,15 @@ def log_checks():
             waiting = designing_units(state, current, *done).replace(f"- [-] {current}", f"- [?] {current}")
             assert f"- [?] {current}" in waiting
             check_(f"checkpoint/design_reject_{stage_label}{label}", coded(waiting), [granted, ["@state", "reject", current, "--feedback", "more"]])
+    # (The conductor's own gate, its review's recovery spent: a stage's review, and a unit's.)
+    second = designing_units(stage_major(autonomous_unchecked(CREATED_STATE)), "nfr-requirements", "functional-design").replace("- [-] nfr-requirements", "- [?] nfr-requirements")
+    second = second.replace("- **Review Override**: none", "- **Review Override**: advisory")
+    assert "Review Override**: advisory" in second
+    spent_pass = ((1, "READY", (), "sha256:" + "a" * 64), (2, "READY", REVIEW_RECOVERY, "sha256:" + "b" * 64))
+    for label, unit in (("stage", None), ("unit", "auth")):
+        for said_label, words in (("", []), ("_said", [said("Request Changes"), said("more")])):
+            check_(f"checkpoint/design_reject_recovery_spent_{label}{said_label}", coded(second), [granted, *words, ["@state", "reject", "nfr-requirements", "--feedback", "more"]],
+                   edits=[reviewed_by_hand(*spent_pass, stage="nfr-requirements", unit=unit)])
     check_("checkpoint/code_reject_autonomous_swarm", coded(at_stage(sensors_off(stage_major(autonomous_unchecked(CREATED_STATE))), "code-generation", done=["intent-capture", "functional-design"],
                                                                      skipped=["nfr-requirements", "nfr-design", "infrastructure-design"], phase="CONSTRUCTION").replace("- [-] code-generation", "- [?] code-generation")),
            [granted, ["@state", "reject", "code-generation", "--feedback", "more"]])
